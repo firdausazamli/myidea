@@ -15,6 +15,15 @@ import AppLayout from '@/layouts/AppLayout.vue';
 import { formatDate, milestoneStatusMeta, taskStatusMeta } from '@/lib/status';
 import type { Idea, Milestone, MilestoneStatus, Task } from '@/types';
 
+const dotColorClasses: Record<string, string> = {
+    slate: 'bg-slate-400',
+    cyan: 'bg-cyan-500',
+    emerald: 'bg-emerald-500',
+    amber: 'bg-amber-500',
+    rose: 'bg-rose-500',
+    violet: 'bg-violet-500',
+};
+
 const props = defineProps<{
     milestone: Milestone;
     availableTasks: Task[];
@@ -134,6 +143,15 @@ function createNewTask() {
         },
     });
 }
+
+const timelineTasks = computed(() =>
+    (props.milestone.tasks ?? [])
+        .filter((task) => task.due_date)
+        .slice()
+        .sort((a, b) => (a.due_date as string).localeCompare(b.due_date as string)),
+);
+
+const unscheduledTasks = computed(() => (props.milestone.tasks ?? []).filter((task) => !task.due_date));
 </script>
 
 <template>
@@ -278,16 +296,55 @@ function createNewTask() {
             description="Attach, convert, or create a task above to start tracking progress."
         />
 
-        <div v-else class="flex flex-col gap-2">
-            <Card v-for="task in milestone.tasks" :key="task.id" hover>
-                <Link :href="`/tasks/${task.id}`" class="flex items-center justify-between gap-3">
-                    <span class="text-sm font-medium text-slate-800 dark:text-slate-200">{{ task.title }}</span>
-                    <div class="flex items-center gap-2">
-                        <span class="font-mono text-xs text-slate-400 dark:text-slate-500">{{ formatDate(task.due_date) }}</span>
-                        <Badge :color="taskStatusMeta[task.status].color">{{ taskStatusMeta[task.status].label }}</Badge>
+        <template v-else>
+            <Card v-if="timelineTasks.length > 0" class="mb-4">
+                <div class="relative pl-6">
+                    <div class="absolute top-2 bottom-2 left-[5px] w-px bg-slate-200 dark:bg-slate-800" />
+                    <div class="flex flex-col gap-5">
+                        <Link
+                            v-for="task in timelineTasks"
+                            :key="task.id"
+                            :href="`/tasks/${task.id}`"
+                            class="group relative block"
+                        >
+                            <span
+                                :class="[
+                                    'absolute top-1.5 -left-6 h-3 w-3 rounded-full ring-4 ring-white dark:ring-slate-900',
+                                    dotColorClasses[taskStatusMeta[task.status].color],
+                                ]"
+                            />
+                            <div class="flex items-center justify-between gap-3">
+                                <div class="min-w-0">
+                                    <p class="truncate text-sm font-medium text-slate-800 group-hover:text-cyan-600 dark:text-slate-200 dark:group-hover:text-cyan-400">
+                                        {{ task.title }}
+                                    </p>
+                                    <p class="font-mono text-xs text-slate-400 dark:text-slate-500">
+                                        {{ formatDate(task.due_date) }}<span v-if="task.due_time"> at {{ task.due_time }}</span>
+                                    </p>
+                                </div>
+                                <Badge :color="taskStatusMeta[task.status].color">{{ taskStatusMeta[task.status].label }}</Badge>
+                            </div>
+                        </Link>
+
+                        <div class="relative flex items-center gap-3">
+                            <span class="absolute top-1.5 -left-6 h-3 w-3 rounded-full bg-violet-500 ring-4 ring-white dark:ring-slate-900" />
+                            <p class="font-mono text-xs text-violet-600 dark:text-violet-400">
+                                🏁 Target — {{ formatDate(milestone.target_date) }}<span v-if="milestone.target_time"> at {{ milestone.target_time }}</span>
+                            </p>
+                        </div>
                     </div>
-                </Link>
+                </div>
             </Card>
-        </div>
+
+            <div v-if="unscheduledTasks.length > 0" class="flex flex-col gap-2">
+                <p v-if="timelineTasks.length > 0" class="font-mono text-xs text-slate-400 dark:text-slate-500">No due date set</p>
+                <Card v-for="task in unscheduledTasks" :key="task.id" hover>
+                    <Link :href="`/tasks/${task.id}`" class="flex items-center justify-between gap-3">
+                        <span class="text-sm font-medium text-slate-800 dark:text-slate-200">{{ task.title }}</span>
+                        <Badge :color="taskStatusMeta[task.status].color">{{ taskStatusMeta[task.status].label }}</Badge>
+                    </Link>
+                </Card>
+            </div>
+        </template>
     </AppLayout>
 </template>
