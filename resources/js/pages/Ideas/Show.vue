@@ -73,6 +73,17 @@ function submitTask() {
         },
     });
 }
+
+function convertToTask() {
+    router.post(
+        storeTask.url(),
+        { title: props.idea.title, idea_id: props.idea.id },
+        {
+            preserveScroll: true,
+            onSuccess: () => toast.success('Idea converted to a task.'),
+        },
+    );
+}
 </script>
 
 <template>
@@ -126,6 +137,7 @@ function submitTask() {
                 <p v-else class="mt-4 text-sm text-slate-400 italic dark:text-slate-500">No description.</p>
 
                 <div class="mt-5 flex justify-end gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
+                    <Button variant="ghost" @click="convertToTask">Convert to task</Button>
                     <Button variant="ghost" @click="editing = true">Edit</Button>
                     <Button variant="ghost" @click="deleteIdea">Delete</Button>
                 </div>

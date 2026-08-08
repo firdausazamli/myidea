@@ -2,6 +2,7 @@
 import { Link, router, useForm } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import { destroy, index, store, update } from '@/actions/App/Http/Controllers/IdeaController';
+import { store as storeTask } from '@/actions/App/Http/Controllers/TaskController';
 import Badge from '@/components/ui/Badge.vue';
 import Button from '@/components/ui/Button.vue';
 import Card from '@/components/ui/Card.vue';
@@ -84,6 +85,17 @@ async function deleteIdea(idea: Idea) {
         preserveScroll: true,
         onSuccess: () => toast.success('Idea deleted.'),
     });
+}
+
+function convertToTask(idea: Idea) {
+    router.post(
+        storeTask.url(),
+        { title: idea.title, idea_id: idea.id },
+        {
+            preserveScroll: true,
+            onSuccess: () => toast.success('Idea converted to a task.'),
+        },
+    );
 }
 </script>
 
@@ -209,6 +221,7 @@ async function deleteIdea(idea: Idea) {
                         <span class="font-mono text-xs text-slate-500 dark:text-slate-400">{{ idea.tasks_count ?? 0 }} task{{ (idea.tasks_count ?? 0) === 1 ? '' : 's' }}</span>
                     </div>
                     <div class="mt-3 flex justify-end gap-1 border-t border-slate-100 pt-3 dark:border-slate-800">
+                        <Button variant="ghost" size="sm" @click="convertToTask(idea)">Convert to task</Button>
                         <Button variant="ghost" size="sm" @click="startEdit(idea)">Edit</Button>
                         <Button variant="ghost" size="sm" @click="deleteIdea(idea)">Delete</Button>
                     </div>
