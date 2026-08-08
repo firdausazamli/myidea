@@ -1,7 +1,15 @@
 <script setup lang="ts">
 import { useToast } from '@/composables/useToast';
+import { onMounted, ref } from 'vue';
 
 const { toasts, dismiss } = useToast();
+
+// Teleport targets (document.body) don't exist during SSR, so this overlay
+// is mounted client-side only to avoid a hydration mismatch.
+const mounted = ref(false);
+onMounted(() => {
+    mounted.value = true;
+});
 
 const iconByType = {
     success: '✓',
@@ -17,7 +25,7 @@ const colorByType = {
 </script>
 
 <template>
-    <Teleport to="body">
+    <Teleport v-if="mounted" to="body">
         <div
             class="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex flex-col items-center gap-2 p-4 sm:inset-x-auto sm:right-4 sm:bottom-4 sm:items-end"
         >

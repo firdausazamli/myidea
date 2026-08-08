@@ -37,3 +37,14 @@ test('schedule exposes the time of day for tasks and milestones', function () {
     expect($task->due_time)->toBe('14:30');
     expect($milestone->target_time)->toBe('09:00');
 });
+
+test('schedule exposes status and priority options for the inline create/edit panel', function () {
+    $this->get('/schedule')
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Schedule/Index')
+            ->has('taskStatuses', 3)
+            ->has('taskPriorities', 3)
+            ->has('milestoneStatuses', 3)
+        );
+});

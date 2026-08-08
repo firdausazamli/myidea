@@ -1,17 +1,28 @@
 <script setup lang="ts">
-import { Link } from '@inertiajs/vue3';
+import { router, useForm } from '@inertiajs/vue3';
 import { computed, nextTick, ref, watch } from 'vue';
+import { store as storeMilestone, update as updateMilestone, destroy as destroyMilestone } from '@/actions/App/Http/Controllers/MilestoneController';
+import { store as storeTask, update as updateTask, destroy as destroyTask } from '@/actions/App/Http/Controllers/TaskController';
 import Badge from '@/components/ui/Badge.vue';
 import Button from '@/components/ui/Button.vue';
 import Card from '@/components/ui/Card.vue';
+import InputError from '@/components/ui/InputError.vue';
+import { useConfirm } from '@/composables/useConfirm';
+import { useToast } from '@/composables/useToast';
 import AppLayout from '@/layouts/AppLayout.vue';
-import { dateKey, milestoneStatusMeta, taskPriorityMeta } from '@/lib/status';
-import type { Milestone, Task } from '@/types';
+import { dateKey, milestoneStatusMeta, taskPriorityMeta, taskStatusMeta } from '@/lib/status';
+import type { Milestone, MilestoneStatus, Task, TaskPriority, TaskStatus } from '@/types';
 
 const props = defineProps<{
     tasks: Task[];
     milestones: Milestone[];
+    taskStatuses: TaskStatus[];
+    taskPriorities: TaskPriority[];
+    milestoneStatuses: MilestoneStatus[];
 }>();
+
+const { confirmAction } = useConfirm();
+const toast = useToast();
 
 interface CalendarEvent {
     id: number;
@@ -20,6 +31,8 @@ interface CalendarEvent {
     href: string;
     dateKey: string;
     time: string | null;
+    status: TaskStatus | MilestoneStatus;
+    priority: TaskPriority | null;
     color: 'slate' | 'cyan' | 'emerald' | 'amber' | 'rose' | 'violet';
     subtitle: string;
 }
@@ -32,6 +45,8 @@ const events = computed<CalendarEvent[]>(() => [
         href: `/tasks/${task.id}`,
         dateKey: dateKey(task.due_date as string),
         time: task.due_time,
+        status: task.status,
+        priority: task.priority,
         color: taskPriorityMeta[task.priority].color,
         subtitle: `Task · ${taskPriorityMeta[task.priority].label} priority`,
     })),
@@ -42,6 +57,8 @@ const events = computed<CalendarEvent[]>(() => [
         href: `/milestones/${milestone.id}`,
         dateKey: dateKey(milestone.target_date as string),
         time: milestone.target_time,
+        status: milestone.status,
+        priority: null,
         color: 'violet' as const,
         subtitle: `Milestone · ${milestoneStatusMeta[milestone.status].label}`,
     })),
@@ -71,7 +88,7 @@ const anchor = ref(new Date(today.getFullYear(), today.getMonth(), today.getDate
 const selectedKey = ref<string | null>(todayKey);
 
 const monthLabel = computed(() =>
-    anchor.value.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }),
+    anchor.value.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
 );
 
 const weekDayLabels = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -135,6 +152,7 @@ function navigate(direction: 1 | -1) {
 
 function selectDay(key: string) {
     selectedKey.value = selectedKey.value === key ? null : key;
+    closePanel();
 }
 
 const selectedLabel = computed(() => {
@@ -144,7 +162,7 @@ return '';
 
     const [y, m, d] = selectedKey.value.split('-').map(Number);
 
-    return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+    return new Date(y, m - 1, d).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
 });
 
 // --- 30-minute day view -------------------------------------------------
@@ -222,6 +240,163 @@ return;
 
     gridContainer.value.scrollTop = Math.max(0, targetIndex * ROW_HEIGHT - ROW_HEIGHT * 2);
 });
+
+// --- create / edit panel -------------------------------------------------
+
+type PanelMode = 'create' | 'edit' | null;
+
+const panelMode = ref<PanelMode>(null);
+const createType = ref<'task' | 'milestone' | null>(null);
+const editingEvent = ref<CalendarEvent | null>(null);
+
+const createForm = useForm({
+    title: '',
+    time: '',
+});
+
+const editForm = useForm({
+    title: '',
+    date: '',
+    time: '',
+    status: 'todo' as TaskStatus | MilestoneStatus,
+    priority: 'med' as TaskPriority,
+});
+
+function closePanel() {
+    panelMode.value = null;
+    createType.value = null;
+    editingEvent.value = null;
+    createForm.reset();
+    createForm.clearErrors();
+    editForm.clearErrors();
+}
+
+function openCreatePanel(prefillTime = '') {
+    if (!selectedKey.value) {
+        selectedKey.value = todayKey;
+    }
+
+    panelMode.value = 'create';
+    editingEvent.value = null;
+    createType.value = null;
+    createForm.reset();
+    createForm.time = prefillTime;
+}
+
+function pickCreateType(type: 'task' | 'milestone') {
+    createType.value = type;
+}
+
+function submitCreate() {
+    if (!selectedKey.value || !createType.value) {
+return;
+}
+
+    const payload: Record<string, unknown> = { title: createForm.title };
+
+    if (createType.value === 'task') {
+        payload.due_date = selectedKey.value;
+        payload.due_time = createForm.time || null;
+    } else {
+        payload.target_date = selectedKey.value;
+        payload.target_time = createForm.time || null;
+    }
+
+    const action = createType.value === 'task' ? storeTask.url() : storeMilestone.url();
+
+    createForm.transform(() => payload).post(action, {
+        preserveScroll: true,
+        onSuccess: () => {
+            toast.success(createType.value === 'task' ? 'Task scheduled.' : 'Milestone scheduled.');
+            closePanel();
+        },
+    });
+}
+
+function openEditPanel(event: CalendarEvent) {
+    panelMode.value = 'edit';
+    createType.value = null;
+    editingEvent.value = event;
+    editForm.clearErrors();
+    editForm.title = event.title;
+    editForm.date = event.dateKey;
+    editForm.time = event.time ?? '';
+    editForm.status = event.status;
+    editForm.priority = event.priority ?? 'med';
+}
+
+function submitEdit() {
+    if (!editingEvent.value) {
+return;
+}
+
+    const event = editingEvent.value;
+    const payload: Record<string, unknown> = {
+        title: editForm.title,
+        status: editForm.status,
+    };
+
+    if (event.type === 'task') {
+        payload.due_date = editForm.date;
+        payload.due_time = editForm.time || null;
+        payload.priority = editForm.priority;
+    } else {
+        payload.target_date = editForm.date;
+        payload.target_time = editForm.time || null;
+    }
+
+    const action = event.type === 'task' ? updateTask.url(event.id) : updateMilestone.url(event.id);
+
+    editForm.transform(() => payload).put(action, {
+        preserveScroll: true,
+        onSuccess: () => {
+            toast.success(event.type === 'task' ? 'Task updated.' : 'Milestone updated.');
+            closePanel();
+        },
+    });
+}
+
+async function deleteEditingEvent() {
+    if (!editingEvent.value) {
+return;
+}
+
+    const event = editingEvent.value;
+    const confirmed = await confirmAction({
+        title: `Delete ${event.type}?`,
+        message: `"${event.title}" will be permanently removed.`,
+        confirmLabel: 'Delete',
+        danger: true,
+    });
+
+    if (!confirmed) {
+return;
+}
+
+    const action = event.type === 'task' ? destroyTask.url(event.id) : destroyMilestone.url(event.id);
+
+    router.delete(action, {
+        preserveScroll: true,
+        onSuccess: () => {
+            toast.success(event.type === 'task' ? 'Task deleted.' : 'Milestone deleted.');
+            closePanel();
+        },
+    });
+}
+
+const eventStatusOptions = computed(() => {
+    if (!editingEvent.value) {
+return [];
+}
+
+    return editingEvent.value.type === 'task' ? props.taskStatuses : props.milestoneStatuses;
+});
+
+function statusLabel(status: TaskStatus | MilestoneStatus): string {
+    return editingEvent.value?.type === 'task'
+        ? taskStatusMeta[status as TaskStatus].label
+        : milestoneStatusMeta[status as MilestoneStatus].label;
+}
 </script>
 
 <template>
@@ -357,25 +532,109 @@ return;
         <Card v-if="selectedKey" class="overflow-hidden">
             <div class="-m-4">
                 <div class="flex items-center justify-between border-b border-slate-100 p-4 dark:border-slate-800">
-                    <h2 class="text-sm font-semibold text-slate-900 dark:text-slate-100">{{ selectedLabel }}</h2>
-                    <span class="font-mono text-xs text-slate-400 dark:text-slate-500">30-min view</span>
+                    <div class="flex items-baseline gap-2">
+                        <h2 class="text-sm font-semibold text-slate-900 dark:text-slate-100">{{ selectedLabel }}</h2>
+                        <span v-if="panelMode === 'create' && createForm.time" class="font-mono text-xs text-cyan-600 dark:text-cyan-400">
+                            {{ slotLabel(createForm.time) }}
+                        </span>
+                    </div>
+                    <Button v-if="panelMode === null" size="sm" @click="openCreatePanel()">+ Add</Button>
+                    <Button v-else variant="ghost" size="sm" @click="closePanel">Cancel</Button>
+                </div>
+
+                <div v-if="panelMode === 'create'" class="border-b border-slate-100 bg-slate-50/60 p-4 dark:border-slate-800 dark:bg-slate-800/30">
+                    <div v-if="!createType" class="flex gap-2">
+                        <Button variant="secondary" @click="pickCreateType('task')">+ Task</Button>
+                        <Button variant="secondary" @click="pickCreateType('milestone')">+ Milestone</Button>
+                    </div>
+                    <form v-else class="flex flex-col gap-3" @submit.prevent="submitCreate">
+                        <p class="font-mono text-xs text-slate-400 dark:text-slate-500">
+                            New {{ createType }} on {{ selectedLabel }}
+                        </p>
+                        <div class="flex flex-col gap-3 sm:flex-row">
+                            <input
+                                v-model="createForm.title"
+                                type="text"
+                                :placeholder="createType === 'task' ? 'Task title…' : 'Milestone title…'"
+                                class="flex-1 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                            />
+                            <input
+                                v-model="createForm.time"
+                                type="time"
+                                class="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                            />
+                        </div>
+                        <InputError :message="createForm.errors.title" />
+                        <div class="flex justify-end gap-2">
+                            <Button type="button" variant="ghost" size="sm" @click="createType = null">Back</Button>
+                            <Button type="submit" size="sm" :disabled="createForm.processing || !createForm.title">Create</Button>
+                        </div>
+                    </form>
+                </div>
+
+                <div v-else-if="panelMode === 'edit' && editingEvent" class="border-b border-slate-100 bg-slate-50/60 p-4 dark:border-slate-800 dark:bg-slate-800/30">
+                    <form class="flex flex-col gap-3" @submit.prevent="submitEdit">
+                        <p class="font-mono text-xs text-slate-400 dark:text-slate-500">
+                            Editing {{ editingEvent.type }}
+                        </p>
+                        <input
+                            v-model="editForm.title"
+                            type="text"
+                            class="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                        />
+                        <InputError :message="editForm.errors.title" />
+                        <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                            <input
+                                v-model="editForm.date"
+                                type="date"
+                                class="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                            />
+                            <input
+                                v-model="editForm.time"
+                                type="time"
+                                class="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                            />
+                            <select
+                                v-model="editForm.status"
+                                class="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                            >
+                                <option v-for="status in eventStatusOptions" :key="status" :value="status">
+                                    {{ statusLabel(status) }}
+                                </option>
+                            </select>
+                            <select
+                                v-if="editingEvent.type === 'task'"
+                                v-model="editForm.priority"
+                                class="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                            >
+                                <option v-for="priority in props.taskPriorities" :key="priority" :value="priority">
+                                    {{ taskPriorityMeta[priority].label }}
+                                </option>
+                            </select>
+                        </div>
+                        <div class="flex justify-between gap-2">
+                            <Button type="button" variant="ghost" size="sm" @click="deleteEditingEvent">Delete</Button>
+                            <Button type="submit" size="sm" :disabled="editForm.processing">Save</Button>
+                        </div>
+                    </form>
                 </div>
 
                 <div v-if="allDayEvents.length > 0" class="border-b border-slate-100 p-4 dark:border-slate-800">
                     <p class="mb-2 font-mono text-xs text-slate-400 dark:text-slate-500">All day / no time set</p>
                     <div class="flex flex-col gap-2">
-                        <Link
+                        <button
                             v-for="event in allDayEvents"
                             :key="`allday-${event.type}-${event.id}`"
-                            :href="event.href"
-                            class="flex items-center justify-between rounded-md border border-slate-100 px-3 py-2 hover:border-cyan-400/50 dark:border-slate-800"
+                            type="button"
+                            class="flex items-center justify-between rounded-md border border-slate-100 px-3 py-2 text-left hover:border-cyan-400/50 dark:border-slate-800"
+                            @click="openEditPanel(event)"
                         >
                             <div>
                                 <p class="text-sm font-medium text-slate-800 dark:text-slate-200">{{ event.title }}</p>
                                 <p class="font-mono text-xs text-slate-400 dark:text-slate-500">{{ event.subtitle }}</p>
                             </div>
                             <Badge :color="event.color">{{ event.type }}</Badge>
-                        </Link>
+                        </button>
                     </div>
                 </div>
 
@@ -387,26 +646,37 @@ return;
                     <div
                         v-for="slot in daySlots"
                         :key="slot"
-                        class="flex min-h-10 items-stretch border-b border-slate-50 last:border-b-0 dark:border-slate-800/60"
+                        class="group flex min-h-10 items-stretch border-b border-slate-50 last:border-b-0 dark:border-slate-800/60"
                     >
                         <div class="w-20 shrink-0 border-r border-slate-50 px-3 py-2 font-mono text-[11px] text-slate-400 dark:border-slate-800/60 dark:text-slate-500">
                             {{ slotLabel(slot) }}
                         </div>
                         <div class="flex flex-1 flex-wrap items-center gap-1.5 px-3 py-1.5">
-                            <Link
-                                v-for="event in eventsForSlot(slot)"
-                                :key="`${event.type}-${event.id}`"
-                                :href="event.href"
-                                :class="[
-                                    'truncate rounded px-2 py-1 text-xs transition hover:brightness-110',
-                                    event.type === 'milestone' ? 'bg-violet-500/15 text-violet-600 dark:text-violet-300' : '',
-                                    event.type === 'task' && event.color === 'slate' && 'bg-slate-500/15 text-slate-600 dark:text-slate-300',
-                                    event.type === 'task' && event.color === 'amber' && 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
-                                    event.type === 'task' && event.color === 'rose' && 'bg-rose-500/15 text-rose-700 dark:text-rose-300',
-                                ]"
+                            <template v-if="eventsForSlot(slot).length > 0">
+                                <button
+                                    v-for="event in eventsForSlot(slot)"
+                                    :key="`${event.type}-${event.id}`"
+                                    type="button"
+                                    :class="[
+                                        'truncate rounded px-2 py-1 text-xs transition hover:brightness-110',
+                                        event.type === 'milestone' ? 'bg-violet-500/15 text-violet-600 dark:text-violet-300' : '',
+                                        event.type === 'task' && event.color === 'slate' && 'bg-slate-500/15 text-slate-600 dark:text-slate-300',
+                                        event.type === 'task' && event.color === 'amber' && 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
+                                        event.type === 'task' && event.color === 'rose' && 'bg-rose-500/15 text-rose-700 dark:text-rose-300',
+                                    ]"
+                                    @click="openEditPanel(event)"
+                                >
+                                    {{ event.title }}
+                                </button>
+                            </template>
+                            <button
+                                v-else
+                                type="button"
+                                class="w-full text-left font-mono text-[11px] text-slate-300 opacity-0 transition group-hover:opacity-100 dark:text-slate-700"
+                                @click="openCreatePanel(slot)"
                             >
-                                {{ event.title }}
-                            </Link>
+                                + add
+                            </button>
                         </div>
                     </div>
                 </div>

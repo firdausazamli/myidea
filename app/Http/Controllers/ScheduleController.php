@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\MilestoneStatus;
+use App\Enums\TaskPriority;
+use App\Enums\TaskStatus;
 use App\Models\Milestone;
 use App\Models\Task;
 use Inertia\Inertia;
@@ -23,6 +26,9 @@ class ScheduleController extends Controller
                 ->whereNotNull('target_date')
                 ->select('id', 'title', 'target_date', 'target_time', 'status')
                 ->get(),
+            'taskStatuses' => TaskStatus::cases(),
+            'taskPriorities' => TaskPriority::cases(),
+            'milestoneStatuses' => MilestoneStatus::cases(),
         ]);
     }
 }

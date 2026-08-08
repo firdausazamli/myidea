@@ -1,11 +1,19 @@
 <script setup lang="ts">
 import { useConfirm } from '@/composables/useConfirm';
+import { onMounted, ref } from 'vue';
 
 const { state, respond } = useConfirm();
+
+// Teleport targets (document.body) don't exist during SSR, so this overlay
+// is mounted client-side only to avoid a hydration mismatch.
+const mounted = ref(false);
+onMounted(() => {
+    mounted.value = true;
+});
 </script>
 
 <template>
-    <Teleport to="body">
+    <Teleport v-if="mounted" to="body">
         <Transition
             enter-active-class="transition duration-150 ease-out"
             enter-from-class="opacity-0"

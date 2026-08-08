@@ -44,7 +44,7 @@ export function formatDate(value: string | null | undefined): string {
 
     const [year, month, day] = dateKey(value).split('-').map(Number);
 
-    return new Date(year, month - 1, day).toLocaleDateString(undefined, {
+    return new Date(year, month - 1, day).toLocaleDateString('en-US', {
         year: 'numeric',
         month: 'short',
         day: 'numeric',

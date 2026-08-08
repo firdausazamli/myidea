@@ -9,6 +9,7 @@ const { appearance, toggleAppearance } = useAppearance();
         type="button"
         class="flex h-9 w-9 items-center justify-center rounded-md border border-slate-200 text-slate-500 transition hover:border-cyan-400/50 hover:text-cyan-600 dark:border-slate-700 dark:text-slate-400 dark:hover:border-cyan-500/40 dark:hover:text-cyan-400"
         :aria-label="appearance === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'"
+        data-allow-mismatch="children"
         @click="toggleAppearance"
     >
         <svg
