@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Link, router, useForm } from '@inertiajs/vue3';
+import { router, useForm } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import { destroy, store, update } from '@/actions/App/Http/Controllers/MilestoneController';
 import Badge from '@/components/ui/Badge.vue';
@@ -66,6 +66,10 @@ function saveEdit(milestone: Milestone) {
             toast.success('Milestone updated.');
         },
     });
+}
+
+function visitMilestone(milestone: Milestone) {
+    router.visit(`/milestones/${milestone.id}`);
 }
 
 async function deleteMilestone(milestone: Milestone) {
@@ -168,27 +172,27 @@ async function deleteMilestone(milestone: Milestone) {
                     </form>
                 </template>
                 <template v-else>
-                    <div class="flex items-start justify-between gap-2">
-                        <Link :href="`/milestones/${milestone.id}`" class="font-medium text-slate-900 hover:text-cyan-600 dark:text-slate-100 dark:hover:text-cyan-400">
-                            {{ milestone.title }}
-                        </Link>
-                        <Badge :color="milestoneStatusMeta[milestone.status].color">{{ milestoneStatusMeta[milestone.status].label }}</Badge>
-                    </div>
-                    <p class="mt-1 font-mono text-xs text-slate-400 dark:text-slate-500">
-                        Target {{ formatDate(milestone.target_date) }}<span v-if="milestone.target_time"> at {{ milestone.target_time }}</span>
-                    </p>
-
-                    <div class="mt-3">
-                        <div class="mb-1 flex items-center justify-between font-mono text-xs text-slate-500 dark:text-slate-400">
-                            <span>{{ milestone.progress ?? 0 }}%</span>
-                            <span>{{ milestone.tasks_count ?? 0 }} task{{ (milestone.tasks_count ?? 0) === 1 ? '' : 's' }}</span>
+                    <div class="cursor-pointer" @click="visitMilestone(milestone)">
+                        <div class="flex items-start justify-between gap-2">
+                            <span class="font-medium text-slate-900 dark:text-slate-100">{{ milestone.title }}</span>
+                            <Badge :color="milestoneStatusMeta[milestone.status].color">{{ milestoneStatusMeta[milestone.status].label }}</Badge>
                         </div>
-                        <ProgressBar :value="milestone.progress ?? 0" />
+                        <p class="mt-1 font-mono text-xs text-slate-400 dark:text-slate-500">
+                            Target {{ formatDate(milestone.target_date) }}<span v-if="milestone.target_time"> at {{ milestone.target_time }}</span>
+                        </p>
+
+                        <div class="mt-3">
+                            <div class="mb-1 flex items-center justify-between font-mono text-xs text-slate-500 dark:text-slate-400">
+                                <span>{{ milestone.progress ?? 0 }}%</span>
+                                <span>{{ milestone.tasks_count ?? 0 }} task{{ (milestone.tasks_count ?? 0) === 1 ? '' : 's' }}</span>
+                            </div>
+                            <ProgressBar :value="milestone.progress ?? 0" />
+                        </div>
                     </div>
 
                     <div class="mt-3 flex justify-end gap-1 border-t border-slate-100 pt-3 dark:border-slate-800">
-                        <Button variant="ghost" size="sm" @click="startEdit(milestone)">Edit</Button>
-                        <Button variant="ghost" size="sm" @click="deleteMilestone(milestone)">Delete</Button>
+                        <Button variant="ghost" size="sm" @click.stop="startEdit(milestone)">Edit</Button>
+                        <Button variant="ghost" size="sm" @click.stop="deleteMilestone(milestone)">Delete</Button>
                     </div>
                 </template>
             </Card>
