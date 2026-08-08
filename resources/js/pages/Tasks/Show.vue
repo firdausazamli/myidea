@@ -29,6 +29,7 @@ const form = useForm({
     status: props.task.status,
     priority: props.task.priority,
     due_date: props.task.due_date ?? '',
+    due_time: props.task.due_time ?? '',
 });
 
 function save() {
@@ -80,7 +81,7 @@ async function deleteTask() {
                         placeholder="Description…"
                         class="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                     />
-                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                         <select v-model="form.status" class="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
                             <option v-for="status in statusOptions" :key="status" :value="status">{{ taskStatusMeta[status].label }}</option>
                         </select>
@@ -90,6 +91,11 @@ async function deleteTask() {
                         <input
                             v-model="form.due_date"
                             type="date"
+                            class="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                        />
+                        <input
+                            v-model="form.due_time"
+                            type="time"
                             class="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                         />
                     </div>
@@ -103,7 +109,9 @@ async function deleteTask() {
                 <div class="flex items-start justify-between gap-3">
                     <div>
                         <h1 class="text-xl font-semibold text-slate-900 dark:text-slate-100">{{ task.title }}</h1>
-                        <p class="mt-1 font-mono text-xs text-slate-400 dark:text-slate-500">Due {{ formatDate(task.due_date) }}</p>
+                        <p class="mt-1 font-mono text-xs text-slate-400 dark:text-slate-500">
+                            Due {{ formatDate(task.due_date) }}<span v-if="task.due_time"> at {{ task.due_time }}</span>
+                        </p>
                     </div>
                     <div class="flex gap-2">
                         <Badge :color="taskPriorityMeta[task.priority].color">{{ taskPriorityMeta[task.priority].label }}</Badge>

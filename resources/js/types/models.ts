@@ -21,6 +21,7 @@ export interface Task {
     status: TaskStatus;
     priority: TaskPriority;
     due_date: string | null;
+    due_time: string | null;
     idea_id: number | null;
     milestone_id: number | null;
     idea?: Idea | null;
@@ -34,6 +35,7 @@ export interface Milestone {
     title: string;
     description: string | null;
     target_date: string | null;
+    target_time: string | null;
     status: MilestoneStatus;
     tasks?: Task[];
     tasks_count?: number;

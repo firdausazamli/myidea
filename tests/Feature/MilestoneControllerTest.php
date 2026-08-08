@@ -95,6 +95,25 @@ test('update modifies a milestone', function () {
     expect($milestone->fresh()->status)->toBe(MilestoneStatus::Active);
 });
 
+test('update can set a target time and rejects an invalid format', function () {
+    $milestone = Milestone::factory()->create(['target_date' => now(), 'target_time' => null]);
+
+    $this->put("/milestones/{$milestone->id}", [
+        'title' => $milestone->title,
+        'target_date' => $milestone->target_date->toDateString(),
+        'target_time' => '09:00',
+        'status' => $milestone->status->value,
+    ])->assertRedirect();
+
+    expect($milestone->fresh()->target_time)->toBe('09:00');
+
+    $this->put("/milestones/{$milestone->id}", [
+        'title' => $milestone->title,
+        'target_time' => '25:99',
+        'status' => $milestone->status->value,
+    ])->assertSessionHasErrors('target_time');
+});
+
 test('destroy deletes a milestone and unlinks its tasks', function () {
     $milestone = Milestone::factory()->create();
     $task = Task::factory()->for($milestone)->create();

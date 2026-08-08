@@ -18,12 +18,13 @@ use Illuminate\Support\Carbon;
  * @property TaskStatus $status
  * @property TaskPriority $priority
  * @property Carbon|null $due_date
+ * @property string|null $due_time
  * @property int|null $idea_id
  * @property int|null $milestone_id
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['title', 'description', 'status', 'priority', 'due_date', 'idea_id', 'milestone_id'])]
+#[Fillable(['title', 'description', 'status', 'priority', 'due_date', 'due_time', 'idea_id', 'milestone_id'])]
 class Task extends Model
 {
     /** @use HasFactory<TaskFactory> */

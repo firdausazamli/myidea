@@ -31,6 +31,7 @@ class UpdateTaskRequest extends FormRequest
             'status' => ['required', Rule::enum(TaskStatus::class)],
             'priority' => ['required', Rule::enum(TaskPriority::class)],
             'due_date' => ['nullable', 'date'],
+            'due_time' => ['nullable', 'date_format:H:i'],
             'idea_id' => ['nullable', 'integer', 'exists:ideas,id'],
             'milestone_id' => ['nullable', 'integer', 'exists:milestones,id'],
         ];

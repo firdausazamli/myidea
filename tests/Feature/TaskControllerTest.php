@@ -104,6 +104,27 @@ test('update modifies a task and can attach it to a milestone', function () {
         ->milestone_id->toBe($milestone->id);
 });
 
+test('update can set a due time and rejects an invalid format', function () {
+    $task = Task::factory()->create(['due_date' => now(), 'due_time' => null]);
+
+    $this->put("/tasks/{$task->id}", [
+        'title' => $task->title,
+        'status' => $task->status->value,
+        'priority' => $task->priority->value,
+        'due_date' => $task->due_date->toDateString(),
+        'due_time' => '14:30',
+    ])->assertRedirect();
+
+    expect($task->fresh()->due_time)->toBe('14:30');
+
+    $this->put("/tasks/{$task->id}", [
+        'title' => $task->title,
+        'status' => $task->status->value,
+        'priority' => $task->priority->value,
+        'due_time' => 'not-a-time',
+    ])->assertSessionHasErrors('due_time');
+});
+
 test('destroy deletes a task and redirects to the index', function () {
     $task = Task::factory()->create();
 

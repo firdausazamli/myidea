@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import Badge from '@/components/ui/Badge.vue';
 import Button from '@/components/ui/Button.vue';
 import Card from '@/components/ui/Card.vue';
@@ -19,6 +19,7 @@ interface CalendarEvent {
     title: string;
     href: string;
     dateKey: string;
+    time: string | null;
     color: 'slate' | 'cyan' | 'emerald' | 'amber' | 'rose' | 'violet';
     subtitle: string;
 }
@@ -30,6 +31,7 @@ const events = computed<CalendarEvent[]>(() => [
         title: task.title,
         href: `/tasks/${task.id}`,
         dateKey: dateKey(task.due_date as string),
+        time: task.due_time,
         color: taskPriorityMeta[task.priority].color,
         subtitle: `Task · ${taskPriorityMeta[task.priority].label} priority`,
     })),
@@ -39,6 +41,7 @@ const events = computed<CalendarEvent[]>(() => [
         title: milestone.title,
         href: `/milestones/${milestone.id}`,
         dateKey: dateKey(milestone.target_date as string),
+        time: milestone.target_time,
         color: 'violet' as const,
         subtitle: `Milestone · ${milestoneStatusMeta[milestone.status].label}`,
     })),
@@ -134,7 +137,6 @@ function selectDay(key: string) {
     selectedKey.value = selectedKey.value === key ? null : key;
 }
 
-const selectedEvents = computed(() => (selectedKey.value ? eventsFor(selectedKey.value) : []));
 const selectedLabel = computed(() => {
     if (!selectedKey.value) {
 return '';
@@ -143,6 +145,82 @@ return '';
     const [y, m, d] = selectedKey.value.split('-').map(Number);
 
     return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+});
+
+// --- 30-minute day view -------------------------------------------------
+
+const ROW_HEIGHT = 40;
+
+const daySlots = Array.from({ length: 48 }, (_, i) => {
+    const hour = Math.floor(i / 2);
+    const minute = i % 2 === 0 ? '00' : '30';
+
+    return `${String(hour).padStart(2, '0')}:${minute}`;
+});
+
+function slotLabel(slot: string): string {
+    const [h, m] = slot.split(':').map(Number);
+    const period = h < 12 ? 'AM' : 'PM';
+    const hour12 = h % 12 === 0 ? 12 : h % 12;
+
+    return `${hour12}:${String(m).padStart(2, '0')} ${period}`;
+}
+
+function slotKeyFor(time: string): string {
+    const [h, m] = time.split(':').map(Number);
+
+    return `${String(h).padStart(2, '0')}:${m < 30 ? '00' : '30'}`;
+}
+
+const selectedDayEvents = computed(() => (selectedKey.value ? eventsFor(selectedKey.value) : []));
+const allDayEvents = computed(() => selectedDayEvents.value.filter((event) => !event.time));
+
+const timedEventsBySlot = computed(() => {
+    const map = new Map<string, CalendarEvent[]>();
+
+    for (const event of selectedDayEvents.value) {
+        if (!event.time) {
+continue;
+}
+
+        const slot = slotKeyFor(event.time);
+        const list = map.get(slot) ?? [];
+        list.push(event);
+        map.set(slot, list);
+    }
+
+    return map;
+});
+
+function eventsForSlot(slot: string): CalendarEvent[] {
+    return timedEventsBySlot.value.get(slot) ?? [];
+}
+
+const gridContainer = ref<HTMLElement | null>(null);
+
+watch(selectedKey, async (key) => {
+    if (!key) {
+return;
+}
+
+    await nextTick();
+
+    if (!gridContainer.value) {
+return;
+}
+
+    let targetIndex = daySlots.findIndex((slot) => eventsForSlot(slot).length > 0);
+
+    if (targetIndex === -1) {
+        if (key === todayKey) {
+            const now = new Date();
+            targetIndex = now.getHours() * 2 + (now.getMinutes() >= 30 ? 1 : 0);
+        } else {
+            targetIndex = 16; // 8:00 AM
+        }
+    }
+
+    gridContainer.value.scrollTop = Math.max(0, targetIndex * ROW_HEIGHT - ROW_HEIGHT * 2);
 });
 </script>
 
@@ -225,7 +303,7 @@ return '';
                                     event.type === 'task' && event.color === 'rose' && 'bg-rose-500/15 text-rose-700 dark:text-rose-300',
                                 ]"
                             >
-                                {{ event.title }}
+                                {{ event.time ? `${event.time} · ` : '' }}{{ event.title }}
                             </span>
                             <span v-if="eventsFor(day.key).length > 2" class="font-mono text-[10px] text-slate-400 dark:text-slate-500">
                                 +{{ eventsFor(day.key).length - 2 }} more
@@ -268,7 +346,7 @@ return '';
                                     event.type === 'task' && event.color === 'rose' && 'bg-rose-500/15 text-rose-700 dark:text-rose-300',
                                 ]"
                             >
-                                {{ event.title }}
+                                {{ event.time ? `${event.time} · ` : '' }}{{ event.title }}
                             </span>
                         </div>
                     </button>
@@ -276,22 +354,62 @@ return '';
             </div>
         </Card>
 
-        <Card v-if="selectedKey">
-            <h2 class="mb-3 text-sm font-semibold text-slate-900 dark:text-slate-100">{{ selectedLabel }}</h2>
-            <p v-if="selectedEvents.length === 0" class="text-sm text-slate-400 italic dark:text-slate-500">Nothing due this day.</p>
-            <div v-else class="flex flex-col gap-2">
-                <Link
-                    v-for="event in selectedEvents"
-                    :key="`${event.type}-${event.id}`"
-                    :href="event.href"
-                    class="flex items-center justify-between rounded-md border border-slate-100 px-3 py-2 hover:border-cyan-400/50 dark:border-slate-800"
-                >
-                    <div>
-                        <p class="text-sm font-medium text-slate-800 dark:text-slate-200">{{ event.title }}</p>
-                        <p class="font-mono text-xs text-slate-400 dark:text-slate-500">{{ event.subtitle }}</p>
+        <Card v-if="selectedKey" class="overflow-hidden">
+            <div class="-m-4">
+                <div class="flex items-center justify-between border-b border-slate-100 p-4 dark:border-slate-800">
+                    <h2 class="text-sm font-semibold text-slate-900 dark:text-slate-100">{{ selectedLabel }}</h2>
+                    <span class="font-mono text-xs text-slate-400 dark:text-slate-500">30-min view</span>
+                </div>
+
+                <div v-if="allDayEvents.length > 0" class="border-b border-slate-100 p-4 dark:border-slate-800">
+                    <p class="mb-2 font-mono text-xs text-slate-400 dark:text-slate-500">All day / no time set</p>
+                    <div class="flex flex-col gap-2">
+                        <Link
+                            v-for="event in allDayEvents"
+                            :key="`allday-${event.type}-${event.id}`"
+                            :href="event.href"
+                            class="flex items-center justify-between rounded-md border border-slate-100 px-3 py-2 hover:border-cyan-400/50 dark:border-slate-800"
+                        >
+                            <div>
+                                <p class="text-sm font-medium text-slate-800 dark:text-slate-200">{{ event.title }}</p>
+                                <p class="font-mono text-xs text-slate-400 dark:text-slate-500">{{ event.subtitle }}</p>
+                            </div>
+                            <Badge :color="event.color">{{ event.type }}</Badge>
+                        </Link>
                     </div>
-                    <Badge :color="event.color">{{ event.type }}</Badge>
-                </Link>
+                </div>
+
+                <p v-if="selectedDayEvents.length === 0" class="border-b border-slate-100 p-4 text-sm text-slate-400 italic dark:border-slate-800 dark:text-slate-500">
+                    Nothing scheduled this day.
+                </p>
+
+                <div ref="gridContainer" class="max-h-[28rem] overflow-y-auto">
+                    <div
+                        v-for="slot in daySlots"
+                        :key="slot"
+                        class="flex min-h-10 items-stretch border-b border-slate-50 last:border-b-0 dark:border-slate-800/60"
+                    >
+                        <div class="w-20 shrink-0 border-r border-slate-50 px-3 py-2 font-mono text-[11px] text-slate-400 dark:border-slate-800/60 dark:text-slate-500">
+                            {{ slotLabel(slot) }}
+                        </div>
+                        <div class="flex flex-1 flex-wrap items-center gap-1.5 px-3 py-1.5">
+                            <Link
+                                v-for="event in eventsForSlot(slot)"
+                                :key="`${event.type}-${event.id}`"
+                                :href="event.href"
+                                :class="[
+                                    'truncate rounded px-2 py-1 text-xs transition hover:brightness-110',
+                                    event.type === 'milestone' ? 'bg-violet-500/15 text-violet-600 dark:text-violet-300' : '',
+                                    event.type === 'task' && event.color === 'slate' && 'bg-slate-500/15 text-slate-600 dark:text-slate-300',
+                                    event.type === 'task' && event.color === 'amber' && 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
+                                    event.type === 'task' && event.color === 'rose' && 'bg-rose-500/15 text-rose-700 dark:text-rose-300',
+                                ]"
+                            >
+                                {{ event.title }}
+                            </Link>
+                        </div>
+                    </div>
+                </div>
             </div>
         </Card>
     </AppLayout>

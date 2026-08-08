@@ -21,3 +21,19 @@ test('schedule only includes tasks and milestones that have dates set', function
             ->where('milestones.0.id', $milestoneWithTarget->id)
         );
 });
+
+test('schedule exposes the time of day for tasks and milestones', function () {
+    $task = Task::factory()->create(['due_date' => now()->addDay(), 'due_time' => '14:30']);
+    $milestone = Milestone::factory()->create(['target_date' => now()->addDay(), 'target_time' => '09:00']);
+
+    $this->get('/schedule')
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Schedule/Index')
+            ->where('tasks.0.due_time', '14:30')
+            ->where('milestones.0.target_time', '09:00')
+        );
+
+    expect($task->due_time)->toBe('14:30');
+    expect($milestone->target_time)->toBe('09:00');
+});

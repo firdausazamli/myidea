@@ -26,6 +26,7 @@ const quickAddExpanded = ref(false);
 const quickAddForm = useForm({
     title: '',
     target_date: '',
+    target_time: '',
 });
 
 function submitQuickAdd() {
@@ -44,6 +45,7 @@ const editForm = useForm({
     title: '',
     description: '',
     target_date: '',
+    target_time: '',
     status: 'planned' as MilestoneStatus,
 });
 
@@ -52,6 +54,7 @@ function startEdit(milestone: Milestone) {
     editForm.title = milestone.title;
     editForm.description = milestone.description ?? '';
     editForm.target_date = milestone.target_date ?? '';
+    editForm.target_time = milestone.target_time ?? '';
     editForm.status = milestone.status;
 }
 
@@ -102,6 +105,12 @@ async function deleteMilestone(milestone: Milestone) {
                             type="date"
                             class="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                         />
+                        <input
+                            v-if="quickAddExpanded"
+                            v-model="quickAddForm.target_time"
+                            type="time"
+                            class="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                        />
                         <Button type="submit" :disabled="quickAddForm.processing || !quickAddForm.title">
                             Add milestone
                         </Button>
@@ -138,6 +147,11 @@ async function deleteMilestone(milestone: Milestone) {
                                 type="date"
                                 class="flex-1 rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                             />
+                            <input
+                                v-model="editForm.target_time"
+                                type="time"
+                                class="flex-1 rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                            />
                             <select
                                 v-model="editForm.status"
                                 class="flex-1 rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
@@ -160,7 +174,9 @@ async function deleteMilestone(milestone: Milestone) {
                         </Link>
                         <Badge :color="milestoneStatusMeta[milestone.status].color">{{ milestoneStatusMeta[milestone.status].label }}</Badge>
                     </div>
-                    <p class="mt-1 font-mono text-xs text-slate-400 dark:text-slate-500">Target {{ formatDate(milestone.target_date) }}</p>
+                    <p class="mt-1 font-mono text-xs text-slate-400 dark:text-slate-500">
+                        Target {{ formatDate(milestone.target_date) }}<span v-if="milestone.target_time"> at {{ milestone.target_time }}</span>
+                    </p>
 
                     <div class="mt-3">
                         <div class="mb-1 flex items-center justify-between font-mono text-xs text-slate-500 dark:text-slate-400">

@@ -28,6 +28,7 @@ class UpdateMilestoneRequest extends FormRequest
             'title' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
             'target_date' => ['nullable', 'date'],
+            'target_time' => ['nullable', 'date_format:H:i'],
             'status' => ['required', Rule::enum(MilestoneStatus::class)],
         ];
     }

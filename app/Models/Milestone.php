@@ -18,12 +18,13 @@ use Illuminate\Support\Carbon;
  * @property string $title
  * @property string|null $description
  * @property Carbon|null $target_date
+ * @property string|null $target_time
  * @property MilestoneStatus $status
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read int $progress
  */
-#[Fillable(['title', 'description', 'target_date', 'status'])]
+#[Fillable(['title', 'description', 'target_date', 'target_time', 'status'])]
 #[Hidden(['done_tasks_count'])]
 class Milestone extends Model
 {

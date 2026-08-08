@@ -17,11 +17,11 @@ class ScheduleController extends Controller
         return Inertia::render('Schedule/Index', [
             'tasks' => Task::query()
                 ->whereNotNull('due_date')
-                ->select('id', 'title', 'due_date', 'status', 'priority')
+                ->select('id', 'title', 'due_date', 'due_time', 'status', 'priority')
                 ->get(),
             'milestones' => Milestone::query()
                 ->whereNotNull('target_date')
-                ->select('id', 'title', 'target_date', 'status')
+                ->select('id', 'title', 'target_date', 'target_time', 'status')
                 ->get(),
         ]);
     }

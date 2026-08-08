@@ -62,6 +62,7 @@ const editForm = useForm({
     status: 'todo' as TaskStatus,
     priority: 'med' as TaskPriority,
     due_date: '',
+    due_time: '',
 });
 
 function startEdit(task: Task) {
@@ -70,6 +71,7 @@ function startEdit(task: Task) {
     editForm.status = task.status;
     editForm.priority = task.priority;
     editForm.due_date = task.due_date ?? '';
+    editForm.due_time = task.due_time ?? '';
 }
 
 function saveEdit(task: Task) {
@@ -172,6 +174,11 @@ async function deleteTask(task: Task) {
                             type="date"
                             class="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                         />
+                        <input
+                            v-model="editForm.due_time"
+                            type="time"
+                            class="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                        />
                         <div class="flex justify-end gap-2">
                             <Button type="button" variant="ghost" size="sm" @click="editingId = null">Cancel</Button>
                             <Button type="submit" size="sm" :disabled="editForm.processing">Save</Button>
@@ -184,7 +191,7 @@ async function deleteTask(task: Task) {
                         <Link :href="`/tasks/${task.id}`" class="min-w-0 flex-1">
                             <p class="truncate font-medium text-slate-800 dark:text-slate-200">{{ task.title }}</p>
                             <div class="mt-1 flex flex-wrap items-center gap-2 font-mono text-xs text-slate-400 dark:text-slate-500">
-                                <span>{{ formatDate(task.due_date) }}</span>
+                                <span>{{ formatDate(task.due_date) }}<template v-if="task.due_time"> {{ task.due_time }}</template></span>
                                 <span v-if="task.idea">· {{ task.idea.title }}</span>
                                 <span v-if="task.milestone">· {{ task.milestone.title }}</span>
                             </div>

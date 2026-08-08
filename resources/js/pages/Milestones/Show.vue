@@ -31,6 +31,7 @@ const editForm = useForm({
     title: props.milestone.title,
     description: props.milestone.description ?? '',
     target_date: props.milestone.target_date ?? '',
+    target_time: props.milestone.target_time ?? '',
     status: props.milestone.status,
 });
 
@@ -162,6 +163,11 @@ function createNewTask() {
                             type="date"
                             class="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                         />
+                        <input
+                            v-model="editForm.target_time"
+                            type="time"
+                            class="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                        />
                         <select
                             v-model="editForm.status"
                             class="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
@@ -181,7 +187,9 @@ function createNewTask() {
                 <div class="flex items-start justify-between gap-3">
                     <div>
                         <h1 class="text-xl font-semibold text-slate-900 dark:text-slate-100">{{ milestone.title }}</h1>
-                        <p class="mt-1 font-mono text-xs text-slate-400 dark:text-slate-500">Target {{ formatDate(milestone.target_date) }}</p>
+                        <p class="mt-1 font-mono text-xs text-slate-400 dark:text-slate-500">
+                            Target {{ formatDate(milestone.target_date) }}<span v-if="milestone.target_time"> at {{ milestone.target_time }}</span>
+                        </p>
                     </div>
                     <Badge :color="milestoneStatusMeta[milestone.status].color">{{ milestoneStatusMeta[milestone.status].label }}</Badge>
                 </div>

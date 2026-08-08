@@ -31,6 +31,7 @@ class StoreTaskRequest extends FormRequest
             'status' => ['sometimes', Rule::enum(TaskStatus::class)],
             'priority' => ['sometimes', Rule::enum(TaskPriority::class)],
             'due_date' => ['nullable', 'date'],
+            'due_time' => ['nullable', 'date_format:H:i'],
             'idea_id' => ['nullable', 'integer', 'exists:ideas,id'],
             'milestone_id' => ['nullable', 'integer', 'exists:milestones,id'],
         ];
