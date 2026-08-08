@@ -1,0 +1,43 @@
+export type IdeaStatus = 'raw' | 'considering' | 'approved' | 'archived';
+export type TaskStatus = 'todo' | 'in_progress' | 'done';
+export type TaskPriority = 'low' | 'med' | 'high';
+export type MilestoneStatus = 'planned' | 'active' | 'completed';
+
+export interface Idea {
+    id: number;
+    title: string;
+    description: string | null;
+    status: IdeaStatus;
+    tasks_count?: number;
+    tasks?: Task[];
+    created_at: string;
+    updated_at: string;
+}
+
+export interface Task {
+    id: number;
+    title: string;
+    description: string | null;
+    status: TaskStatus;
+    priority: TaskPriority;
+    due_date: string | null;
+    idea_id: number | null;
+    milestone_id: number | null;
+    idea?: Idea | null;
+    milestone?: Milestone | null;
+    created_at: string;
+    updated_at: string;
+}
+
+export interface Milestone {
+    id: number;
+    title: string;
+    description: string | null;
+    target_date: string | null;
+    status: MilestoneStatus;
+    tasks?: Task[];
+    tasks_count?: number;
+    progress?: number;
+    created_at: string;
+    updated_at: string;
+}
