@@ -65,6 +65,10 @@ function routinesForSlot(slot: string): Routine[] {
     return timedRoutinesBySlot.value.get(slot) ?? [];
 }
 
+const showOnlyScheduled = ref(false);
+
+const visibleDaySlots = computed(() => (showOnlyScheduled.value ? daySlots.filter((slot) => routinesForSlot(slot).length > 0) : daySlots));
+
 const gridContainer = ref<HTMLElement | null>(null);
 
 watch(
@@ -192,8 +196,17 @@ async function deleteEditingRoutine() {
                             {{ slotLabel(createForm.time) }}
                         </span>
                     </div>
-                    <Button v-if="panelMode === null" size="sm" @click="openCreatePanel()">+ Add</Button>
-                    <Button v-else variant="ghost" size="sm" @click="closePanel">Cancel</Button>
+                    <div class="flex items-center gap-2">
+                        <Button
+                            :variant="showOnlyScheduled ? 'primary' : 'secondary'"
+                            size="sm"
+                            @click="showOnlyScheduled = !showOnlyScheduled"
+                        >
+                            {{ showOnlyScheduled ? 'Show all times' : 'Show only routines' }}
+                        </Button>
+                        <Button v-if="panelMode === null" size="sm" @click="openCreatePanel()">+ Add</Button>
+                        <Button v-else variant="ghost" size="sm" @click="closePanel">Cancel</Button>
+                    </div>
                 </div>
 
                 <div v-if="panelMode === 'create'" class="border-b border-slate-100 bg-slate-50/60 p-4 dark:border-slate-800 dark:bg-slate-800/30">
@@ -260,10 +273,16 @@ async function deleteEditingRoutine() {
                 <p v-if="routines.length === 0" class="border-b border-slate-100 p-4 text-sm text-slate-400 italic dark:border-slate-800 dark:text-slate-500">
                     No routines yet.
                 </p>
+                <p
+                    v-else-if="showOnlyScheduled && visibleDaySlots.length === 0"
+                    class="border-b border-slate-100 p-4 text-sm text-slate-400 italic dark:border-slate-800 dark:text-slate-500"
+                >
+                    No routines have a time set.
+                </p>
 
                 <div ref="gridContainer" class="max-h-[28rem] overflow-y-auto">
                     <div
-                        v-for="slot in daySlots"
+                        v-for="slot in visibleDaySlots"
                         :key="slot"
                         class="group flex min-h-10 items-stretch border-b border-slate-50 last:border-b-0 dark:border-slate-800/60"
                     >
