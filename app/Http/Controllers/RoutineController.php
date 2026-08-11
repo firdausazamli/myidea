@@ -15,11 +15,10 @@ class RoutineController extends Controller
     public function index(): Response
     {
         $weekStart = Carbon::now()->startOfWeek();
-        $weekEnd = Carbon::now()->endOfWeek();
 
         $routines = Routine::query()
             ->orderByRaw('time IS NULL, time asc')
-            ->with(['completions' => fn ($query) => $query->whereBetween('date', [$weekStart->toDateString(), $weekEnd->toDateString()])])
+            ->with('completions')
             ->get();
 
         return Inertia::render('Routine/Index', [

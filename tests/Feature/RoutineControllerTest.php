@@ -17,20 +17,16 @@ test('index lists all routines regardless of date', function () {
     expect($routines)->toHaveCount(3);
 });
 
-test('index exposes this weeks completions for weekly-tracked routines', function () {
+test('index exposes every completion for weekly-tracked routines, including past weeks', function () {
     $routine = Routine::factory()->create(['track_weekly' => true, 'time' => '06:00']);
     $routine->completions()->create(['date' => now()->startOfWeek()->toDateString()]);
-
-    $other = Routine::factory()->create(['track_weekly' => true, 'time' => '07:00']);
-    $other->completions()->create(['date' => now()->subWeeks(2)->toDateString()]);
+    $routine->completions()->create(['date' => now()->subWeeks(2)->toDateString()]);
 
     $this->get('/routines')
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->where('routines.0.id', $routine->id)
-            ->has('routines.0.completions', 1)
-            ->where('routines.1.id', $other->id)
-            ->has('routines.1.completions', 0)
+            ->has('routines.0.completions', 2)
         );
 });
 

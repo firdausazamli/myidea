@@ -137,6 +137,55 @@ function weekdayLabel(dateStr: string): string {
     return new Date(y, m - 1, d).toLocaleDateString('en-US', { weekday: 'short', day: 'numeric' });
 }
 
+function formatMonthDay(dateStr: string): string {
+    const [y, m, d] = dateStr.split('-').map(Number);
+
+    return new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+
+function shiftDate(dateStr: string, days: number): string {
+    const [y, m, d] = dateStr.split('-').map(Number);
+    const date = new Date(y, m - 1, d);
+    date.setDate(date.getDate() + days);
+
+    return date.toLocaleDateString('en-CA');
+}
+
+const showHistory = ref(false);
+const weekOffset = ref(0);
+
+const displayedWeekDates = computed(() => props.weekDates.map((date) => shiftDate(date, weekOffset.value * 7)));
+
+const weekRangeLabel = computed(() => {
+    if (weekOffset.value === 0) {
+        return 'This week';
+    }
+
+    const dates = displayedWeekDates.value;
+
+    return `${formatMonthDay(dates[0])} – ${formatMonthDay(dates[6])}`;
+});
+
+function toggleHistory() {
+    showHistory.value = !showHistory.value;
+
+    if (!showHistory.value) {
+        weekOffset.value = 0;
+    }
+}
+
+function goToPreviousWeek() {
+    weekOffset.value -= 1;
+}
+
+function goToNextWeek() {
+    weekOffset.value = Math.min(0, weekOffset.value + 1);
+}
+
+function goToCurrentWeek() {
+    weekOffset.value = 0;
+}
+
 function isCompleted(routine: Routine, date: string): boolean {
     return (routine.completions ?? []).some((completion) => completion.date.slice(0, 10) === date);
 }
@@ -436,8 +485,23 @@ async function deleteEditingRoutine() {
 
         <Card class="mt-6 overflow-hidden">
             <div class="-m-4">
-                <div class="border-b border-slate-100 p-4 dark:border-slate-800">
+                <div class="flex items-center justify-between border-b border-slate-100 p-4 dark:border-slate-800">
                     <h2 class="text-sm font-semibold text-slate-900 dark:text-slate-100">Weekly Goal</h2>
+                    <Button :variant="showHistory ? 'primary' : 'secondary'" size="sm" @click="toggleHistory">
+                        {{ showHistory ? 'Hide history' : 'View history' }}
+                    </Button>
+                </div>
+
+                <div
+                    v-if="showHistory"
+                    class="flex items-center justify-between border-b border-slate-100 bg-slate-50/60 px-4 py-2 dark:border-slate-800 dark:bg-slate-800/30"
+                >
+                    <div class="flex items-center gap-2">
+                        <Button variant="secondary" size="sm" @click="goToPreviousWeek">← Prev</Button>
+                        <Button variant="secondary" size="sm" @click="goToCurrentWeek">This week</Button>
+                        <Button variant="secondary" size="sm" :disabled="weekOffset >= 0" @click="goToNextWeek">Next →</Button>
+                    </div>
+                    <span class="font-mono text-xs text-slate-500 dark:text-slate-400">{{ weekRangeLabel }}</span>
                 </div>
 
                 <p v-if="weeklyRoutines.length === 0" class="p-4 text-sm text-slate-400 italic dark:text-slate-500">
@@ -450,7 +514,7 @@ async function deleteEditingRoutine() {
                             <tr>
                                 <th class="p-2 text-left font-mono text-xs font-normal text-slate-400 dark:text-slate-500">Routine</th>
                                 <th
-                                    v-for="date in weekDates"
+                                    v-for="date in displayedWeekDates"
                                     :key="date"
                                     :class="[
                                         'p-2 text-center font-mono text-xs font-normal',
@@ -464,7 +528,7 @@ async function deleteEditingRoutine() {
                         <tbody>
                             <tr v-for="routine in weeklyRoutines" :key="routine.id" class="border-t border-slate-100 dark:border-slate-800">
                                 <td class="p-2 text-slate-800 dark:text-slate-200">{{ routine.title }}</td>
-                                <td v-for="date in weekDates" :key="date" class="p-2 text-center">
+                                <td v-for="date in displayedWeekDates" :key="date" class="p-2 text-center">
                                     <button
                                         type="button"
                                         :aria-label="`Toggle ${routine.title} for ${date}`"
