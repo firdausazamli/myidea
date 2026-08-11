@@ -42,26 +42,57 @@ function slotKeyFor(time: string): string {
     return `${String(h).padStart(2, '0')}:${m < 30 ? '00' : '30'}`;
 }
 
+function timeToMinutes(value: string): number {
+    const [h, m] = value.split(':').map(Number);
+
+    return h * 60 + m;
+}
+
+function slotSpanForRange(start: string, end: string | null): number {
+    if (!end) {
+        return 1;
+    }
+
+    const diff = timeToMinutes(end) - timeToMinutes(start);
+
+    return diff > 0 ? Math.max(1, Math.ceil(diff / 30)) : 1;
+}
+
 const anytimeRoutines = computed(() => props.routines.filter((routine) => !routine.time));
 
+interface SlotOccupant {
+    routine: Routine;
+    isStart: boolean;
+}
+
 const timedRoutinesBySlot = computed(() => {
-    const map = new Map<string, Routine[]>();
+    const map = new Map<string, SlotOccupant[]>();
 
     for (const routine of props.routines) {
         if (!routine.time) {
             continue;
         }
 
-        const slot = slotKeyFor(routine.time);
-        const list = map.get(slot) ?? [];
-        list.push(routine);
-        map.set(slot, list);
+        const startIndex = daySlots.indexOf(slotKeyFor(routine.time));
+
+        if (startIndex === -1) {
+            continue;
+        }
+
+        const span = slotSpanForRange(routine.time, routine.end_time);
+
+        for (let i = 0; i < span && startIndex + i < daySlots.length; i++) {
+            const slot = daySlots[startIndex + i];
+            const list = map.get(slot) ?? [];
+            list.push({ routine, isStart: i === 0 });
+            map.set(slot, list);
+        }
     }
 
     return map;
 });
 
-function routinesForSlot(slot: string): Routine[] {
+function routinesForSlot(slot: string): SlotOccupant[] {
     return timedRoutinesBySlot.value.get(slot) ?? [];
 }
 
@@ -102,11 +133,13 @@ const editingRoutine = ref<Routine | null>(null);
 const createForm = useForm({
     title: '',
     time: '',
+    end_time: '',
 });
 
 const editForm = useForm({
     title: '',
     time: '',
+    end_time: '',
 });
 
 function closePanel() {
@@ -125,13 +158,19 @@ function openCreatePanel(prefillTime = '') {
 }
 
 function submitCreate() {
-    createForm.transform((data) => ({ title: data.title, time: data.time || null })).post(storeRoutine.url(), {
-        preserveScroll: true,
-        onSuccess: () => {
-            toast.success('Routine added.');
-            closePanel();
-        },
-    });
+    createForm
+        .transform((data) => ({
+            title: data.title,
+            time: data.time || null,
+            end_time: data.time && data.end_time ? data.end_time : null,
+        }))
+        .post(storeRoutine.url(), {
+            preserveScroll: true,
+            onSuccess: () => {
+                toast.success('Routine added.');
+                closePanel();
+            },
+        });
 }
 
 function openEditPanel(routine: Routine) {
@@ -140,6 +179,7 @@ function openEditPanel(routine: Routine) {
     editForm.clearErrors();
     editForm.title = routine.title;
     editForm.time = routine.time ?? '';
+    editForm.end_time = routine.end_time ?? '';
 }
 
 function submitEdit() {
@@ -149,13 +189,19 @@ function submitEdit() {
 
     const routine = editingRoutine.value;
 
-    editForm.transform((data) => ({ title: data.title, time: data.time || null })).put(updateRoutine.url(routine.id), {
-        preserveScroll: true,
-        onSuccess: () => {
-            toast.success('Routine updated.');
-            closePanel();
-        },
-    });
+    editForm
+        .transform((data) => ({
+            title: data.title,
+            time: data.time || null,
+            end_time: data.time && data.end_time ? data.end_time : null,
+        }))
+        .put(updateRoutine.url(routine.id), {
+            preserveScroll: true,
+            onSuccess: () => {
+                toast.success('Routine updated.');
+                closePanel();
+            },
+        });
 }
 
 async function deleteEditingRoutine() {
@@ -224,8 +270,15 @@ async function deleteEditingRoutine() {
                                 type="time"
                                 class="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                             />
+                            <input
+                                v-model="createForm.end_time"
+                                type="time"
+                                :disabled="!createForm.time"
+                                class="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                            />
                         </div>
                         <InputError :message="createForm.errors.title" />
+                        <InputError :message="createForm.errors.end_time" />
                         <div class="flex justify-end gap-2">
                             <Button type="submit" size="sm" :disabled="createForm.processing || !createForm.title">Add</Button>
                         </div>
@@ -246,8 +299,15 @@ async function deleteEditingRoutine() {
                                 type="time"
                                 class="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                             />
+                            <input
+                                v-model="editForm.end_time"
+                                type="time"
+                                :disabled="!editForm.time"
+                                class="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                            />
                         </div>
                         <InputError :message="editForm.errors.title" />
+                        <InputError :message="editForm.errors.end_time" />
                         <div class="flex justify-between gap-2">
                             <Button type="button" variant="ghost" size="sm" @click="deleteEditingRoutine">Delete</Button>
                             <Button type="submit" size="sm" :disabled="editForm.processing">Save</Button>
@@ -292,13 +352,24 @@ async function deleteEditingRoutine() {
                         <div class="flex flex-1 flex-wrap items-center gap-1.5 px-3 py-1.5">
                             <template v-if="routinesForSlot(slot).length > 0">
                                 <button
-                                    v-for="routine in routinesForSlot(slot)"
-                                    :key="routine.id"
+                                    v-for="occupant in routinesForSlot(slot)"
+                                    :key="`${occupant.routine.id}-${occupant.isStart ? 'start' : 'cont'}`"
                                     type="button"
-                                    class="truncate rounded bg-cyan-500/15 px-2 py-1 text-xs text-cyan-700 transition hover:brightness-110 dark:text-cyan-300"
-                                    @click="openEditPanel(routine)"
+                                    :title="occupant.routine.title"
+                                    :class="[
+                                        'transition hover:brightness-110',
+                                        occupant.isStart
+                                            ? 'truncate rounded bg-cyan-500/15 px-2 py-1 text-xs text-cyan-700 dark:text-cyan-300'
+                                            : 'h-1.5 w-6 rounded-full bg-cyan-500/40 dark:bg-cyan-400/40',
+                                    ]"
+                                    @click="openEditPanel(occupant.routine)"
                                 >
-                                    {{ routine.title }}
+                                    <template v-if="occupant.isStart">
+                                        {{ occupant.routine.title }}
+                                        <span v-if="occupant.routine.end_time" class="ml-1 font-mono text-[10px] opacity-70">
+                                            → {{ slotLabel(occupant.routine.end_time) }}
+                                        </span>
+                                    </template>
                                 </button>
                             </template>
                             <button

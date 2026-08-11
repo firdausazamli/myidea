@@ -24,7 +24,8 @@ class StoreRoutineRequest extends FormRequest
     {
         return [
             'title' => ['required', 'string', 'max:255'],
-            'time' => ['nullable', 'date_format:H:i'],
+            'time' => ['nullable', 'date_format:H:i', 'required_with:end_time'],
+            'end_time' => ['nullable', 'date_format:H:i', 'after:time'],
         ];
     }
 }
