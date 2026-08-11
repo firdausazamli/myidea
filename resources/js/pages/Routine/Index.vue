@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { router, useForm } from '@inertiajs/vue3';
 import { computed, nextTick, ref, watch } from 'vue';
+import { toggle as toggleRoutineCompletion } from '@/actions/App/Http/Controllers/RoutineCompletionController';
 import { store as storeRoutine, update as updateRoutine, destroy as destroyRoutine } from '@/actions/App/Http/Controllers/RoutineController';
 import Button from '@/components/ui/Button.vue';
 import Card from '@/components/ui/Card.vue';
@@ -12,6 +13,7 @@ import type { Routine } from '@/types';
 
 const props = defineProps<{
     routines: Routine[];
+    weekDates: string[];
 }>();
 
 const { confirmAction } = useConfirm();
@@ -123,6 +125,33 @@ watch(
     { immediate: true },
 );
 
+// --- weekly goal ----------------------------------------------------
+
+const todayDateKey = new Date().toLocaleDateString('en-CA');
+
+const weeklyRoutines = computed(() => props.routines.filter((routine) => routine.track_weekly));
+
+function weekdayLabel(dateStr: string): string {
+    const [y, m, d] = dateStr.split('-').map(Number);
+
+    return new Date(y, m - 1, d).toLocaleDateString('en-US', { weekday: 'short', day: 'numeric' });
+}
+
+function isCompleted(routine: Routine, date: string): boolean {
+    return (routine.completions ?? []).some((completion) => completion.date.slice(0, 10) === date);
+}
+
+function toggleCompletion(routine: Routine, date: string) {
+    router.post(
+        toggleRoutineCompletion.url(routine.id),
+        { date },
+        {
+            preserveScroll: true,
+            preserveState: true,
+        },
+    );
+}
+
 // --- create / edit panel -------------------------------------------------
 
 type PanelMode = 'create' | 'edit' | null;
@@ -134,12 +163,14 @@ const createForm = useForm({
     title: '',
     time: '',
     end_time: '',
+    track_weekly: false,
 });
 
 const editForm = useForm({
     title: '',
     time: '',
     end_time: '',
+    track_weekly: false,
 });
 
 function closePanel() {
@@ -163,6 +194,7 @@ function submitCreate() {
             title: data.title,
             time: data.time || null,
             end_time: data.time && data.end_time ? data.end_time : null,
+            track_weekly: data.track_weekly,
         }))
         .post(storeRoutine.url(), {
             preserveScroll: true,
@@ -180,6 +212,7 @@ function openEditPanel(routine: Routine) {
     editForm.title = routine.title;
     editForm.time = routine.time ?? '';
     editForm.end_time = routine.end_time ?? '';
+    editForm.track_weekly = routine.track_weekly;
 }
 
 function submitEdit() {
@@ -194,6 +227,7 @@ function submitEdit() {
             title: data.title,
             time: data.time || null,
             end_time: data.time && data.end_time ? data.end_time : null,
+            track_weekly: data.track_weekly,
         }))
         .put(updateRoutine.url(routine.id), {
             preserveScroll: true,
@@ -279,6 +313,14 @@ async function deleteEditingRoutine() {
                         </div>
                         <InputError :message="createForm.errors.title" />
                         <InputError :message="createForm.errors.end_time" />
+                        <label class="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
+                            <input
+                                v-model="createForm.track_weekly"
+                                type="checkbox"
+                                class="rounded border-slate-300 text-cyan-600 focus:ring-cyan-500 dark:border-slate-700"
+                            />
+                            Track as weekly goal
+                        </label>
                         <div class="flex justify-end gap-2">
                             <Button type="submit" size="sm" :disabled="createForm.processing || !createForm.title">Add</Button>
                         </div>
@@ -308,6 +350,14 @@ async function deleteEditingRoutine() {
                         </div>
                         <InputError :message="editForm.errors.title" />
                         <InputError :message="editForm.errors.end_time" />
+                        <label class="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
+                            <input
+                                v-model="editForm.track_weekly"
+                                type="checkbox"
+                                class="rounded border-slate-300 text-cyan-600 focus:ring-cyan-500 dark:border-slate-700"
+                            />
+                            Track as weekly goal
+                        </label>
                         <div class="flex justify-between gap-2">
                             <Button type="button" variant="ghost" size="sm" @click="deleteEditingRoutine">Delete</Button>
                             <Button type="submit" size="sm" :disabled="editForm.processing">Save</Button>
@@ -380,6 +430,58 @@ async function deleteEditingRoutine() {
                             </button>
                         </div>
                     </div>
+                </div>
+            </div>
+        </Card>
+
+        <Card class="mt-6 overflow-hidden">
+            <div class="-m-4">
+                <div class="border-b border-slate-100 p-4 dark:border-slate-800">
+                    <h2 class="text-sm font-semibold text-slate-900 dark:text-slate-100">Weekly Goal</h2>
+                </div>
+
+                <p v-if="weeklyRoutines.length === 0" class="p-4 text-sm text-slate-400 italic dark:text-slate-500">
+                    No weekly goals yet. Edit a routine and check "Track as weekly goal" to add it here.
+                </p>
+
+                <div v-else class="overflow-x-auto p-4">
+                    <table class="w-full border-collapse text-sm">
+                        <thead>
+                            <tr>
+                                <th class="p-2 text-left font-mono text-xs font-normal text-slate-400 dark:text-slate-500">Routine</th>
+                                <th
+                                    v-for="date in weekDates"
+                                    :key="date"
+                                    :class="[
+                                        'p-2 text-center font-mono text-xs font-normal',
+                                        date === todayDateKey ? 'text-cyan-600 dark:text-cyan-400' : 'text-slate-400 dark:text-slate-500',
+                                    ]"
+                                >
+                                    {{ weekdayLabel(date) }}
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr v-for="routine in weeklyRoutines" :key="routine.id" class="border-t border-slate-100 dark:border-slate-800">
+                                <td class="p-2 text-slate-800 dark:text-slate-200">{{ routine.title }}</td>
+                                <td v-for="date in weekDates" :key="date" class="p-2 text-center">
+                                    <button
+                                        type="button"
+                                        :aria-label="`Toggle ${routine.title} for ${date}`"
+                                        :class="[
+                                            'inline-flex h-5 w-5 items-center justify-center rounded border text-xs transition',
+                                            isCompleted(routine, date)
+                                                ? 'border-cyan-500 bg-cyan-500 text-white'
+                                                : 'border-slate-300 bg-white hover:border-cyan-400 dark:border-slate-600 dark:bg-slate-800',
+                                        ]"
+                                        @click="toggleCompletion(routine, date)"
+                                    >
+                                        <span v-if="isCompleted(routine, date)">✓</span>
+                                    </button>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
                 </div>
             </div>
         </Card>

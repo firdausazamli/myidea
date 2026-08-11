@@ -24,6 +24,7 @@ class RoutineFactory extends Factory
             'title' => fake()->sentence(3),
             'time' => $time,
             'end_time' => $time ? fake()->optional()->passthrough(sprintf('%02d:%s', min(23, $startHour + fake()->numberBetween(1, 2)), fake()->randomElement(['00', '30']))) : null,
+            'track_weekly' => fake()->boolean(20),
         ];
     }
 }

@@ -3,6 +3,7 @@
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\IdeaController;
 use App\Http\Controllers\MilestoneController;
+use App\Http\Controllers\RoutineCompletionController;
 use App\Http\Controllers\RoutineController;
 use App\Http\Controllers\ScheduleController;
 use App\Http\Controllers\TaskController;
@@ -15,3 +16,4 @@ Route::resource('ideas', IdeaController::class)->except(['create', 'edit']);
 Route::resource('tasks', TaskController::class)->except(['create', 'edit']);
 Route::resource('milestones', MilestoneController::class)->except(['create', 'edit']);
 Route::resource('routines', RoutineController::class)->only(['index', 'store', 'update', 'destroy']);
+Route::post('/routines/{routine}/completions', [RoutineCompletionController::class, 'toggle'])->name('routines.completions.toggle');

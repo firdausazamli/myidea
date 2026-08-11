@@ -26,6 +26,7 @@ class UpdateRoutineRequest extends FormRequest
             'title' => ['required', 'string', 'max:255'],
             'time' => ['nullable', 'date_format:H:i', 'required_with:end_time'],
             'end_time' => ['nullable', 'date_format:H:i', 'after:time'],
+            'track_weekly' => ['sometimes', 'boolean'],
         ];
     }
 }

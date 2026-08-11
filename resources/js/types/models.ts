@@ -44,11 +44,19 @@ export interface Milestone {
     updated_at: string;
 }
 
+export interface RoutineCompletion {
+    id: number;
+    routine_id: number;
+    date: string;
+}
+
 export interface Routine {
     id: number;
     title: string;
     time: string | null;
     end_time: string | null;
+    track_weekly: boolean;
+    completions?: RoutineCompletion[];
     created_at: string;
     updated_at: string;
 }

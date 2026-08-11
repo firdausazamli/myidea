@@ -11,9 +11,27 @@ test('index lists all routines regardless of date', function () {
         ->assertInertia(fn (Assert $page) => $page
             ->component('Routine/Index')
             ->has('routines', 3)
+            ->has('weekDates', 7)
         );
 
     expect($routines)->toHaveCount(3);
+});
+
+test('index exposes this weeks completions for weekly-tracked routines', function () {
+    $routine = Routine::factory()->create(['track_weekly' => true, 'time' => '06:00']);
+    $routine->completions()->create(['date' => now()->startOfWeek()->toDateString()]);
+
+    $other = Routine::factory()->create(['track_weekly' => true, 'time' => '07:00']);
+    $other->completions()->create(['date' => now()->subWeeks(2)->toDateString()]);
+
+    $this->get('/routines')
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('routines.0.id', $routine->id)
+            ->has('routines.0.completions', 1)
+            ->where('routines.1.id', $other->id)
+            ->has('routines.1.completions', 0)
+        );
 });
 
 test('store creates a routine', function () {
@@ -72,6 +90,15 @@ test('update modifies a routine', function () {
         ->end_time->toBe('08:00');
 });
 
+test('update can mark a routine for weekly tracking', function () {
+    $routine = Routine::factory()->create(['track_weekly' => false]);
+
+    $this->put("/routines/{$routine->id}", ['title' => $routine->title, 'track_weekly' => true])
+        ->assertRedirect();
+
+    expect($routine->fresh()->track_weekly)->toBeTrue();
+});
+
 test('destroy permanently removes a routine', function () {
     $routine = Routine::factory()->create();
 
@@ -79,4 +106,26 @@ test('destroy permanently removes a routine', function () {
         ->assertRedirect();
 
     $this->assertDatabaseMissing('routines', ['id' => $routine->id]);
+});
+
+test('toggling a routine completion creates then removes it', function () {
+    $routine = Routine::factory()->create(['track_weekly' => true]);
+    $date = now()->toDateString();
+
+    $this->post("/routines/{$routine->id}/completions", ['date' => $date])
+        ->assertRedirect();
+
+    $this->assertDatabaseHas('routine_completions', ['routine_id' => $routine->id, 'date' => $date]);
+
+    $this->post("/routines/{$routine->id}/completions", ['date' => $date])
+        ->assertRedirect();
+
+    $this->assertDatabaseMissing('routine_completions', ['routine_id' => $routine->id, 'date' => $date]);
+});
+
+test('toggling a completion validates the date format', function () {
+    $routine = Routine::factory()->create(['track_weekly' => true]);
+
+    $this->post("/routines/{$routine->id}/completions", ['date' => 'not-a-date'])
+        ->assertSessionHasErrors('date');
 });
