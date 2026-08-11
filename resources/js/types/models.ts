@@ -43,3 +43,11 @@ export interface Milestone {
     created_at: string;
     updated_at: string;
 }
+
+export interface Routine {
+    id: number;
+    title: string;
+    time: string | null;
+    created_at: string;
+    updated_at: string;
+}

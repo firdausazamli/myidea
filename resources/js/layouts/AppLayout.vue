@@ -15,6 +15,7 @@ const navItems = [
     { label: 'Tasks', href: '/tasks' },
     { label: 'Milestones', href: '/milestones' },
     { label: 'Schedule', href: '/schedule' },
+    { label: 'Routine', href: '/routines' },
 ];
 
 const mobileMenuOpen = ref(false);

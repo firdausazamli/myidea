@@ -1,0 +1,299 @@
+<script setup lang="ts">
+import { router, useForm } from '@inertiajs/vue3';
+import { computed, nextTick, ref, watch } from 'vue';
+import { store as storeRoutine, update as updateRoutine, destroy as destroyRoutine } from '@/actions/App/Http/Controllers/RoutineController';
+import Button from '@/components/ui/Button.vue';
+import Card from '@/components/ui/Card.vue';
+import InputError from '@/components/ui/InputError.vue';
+import { useConfirm } from '@/composables/useConfirm';
+import { useToast } from '@/composables/useToast';
+import AppLayout from '@/layouts/AppLayout.vue';
+import type { Routine } from '@/types';
+
+const props = defineProps<{
+    routines: Routine[];
+}>();
+
+const { confirmAction } = useConfirm();
+const toast = useToast();
+
+// --- 30-minute grid -------------------------------------------------
+
+const ROW_HEIGHT = 40;
+
+const daySlots = Array.from({ length: 48 }, (_, i) => {
+    const hour = Math.floor(i / 2);
+    const minute = i % 2 === 0 ? '00' : '30';
+
+    return `${String(hour).padStart(2, '0')}:${minute}`;
+});
+
+function slotLabel(slot: string): string {
+    const [h, m] = slot.split(':').map(Number);
+    const period = h < 12 ? 'AM' : 'PM';
+    const hour12 = h % 12 === 0 ? 12 : h % 12;
+
+    return `${hour12}:${String(m).padStart(2, '0')} ${period}`;
+}
+
+function slotKeyFor(time: string): string {
+    const [h, m] = time.split(':').map(Number);
+
+    return `${String(h).padStart(2, '0')}:${m < 30 ? '00' : '30'}`;
+}
+
+const anytimeRoutines = computed(() => props.routines.filter((routine) => !routine.time));
+
+const timedRoutinesBySlot = computed(() => {
+    const map = new Map<string, Routine[]>();
+
+    for (const routine of props.routines) {
+        if (!routine.time) {
+            continue;
+        }
+
+        const slot = slotKeyFor(routine.time);
+        const list = map.get(slot) ?? [];
+        list.push(routine);
+        map.set(slot, list);
+    }
+
+    return map;
+});
+
+function routinesForSlot(slot: string): Routine[] {
+    return timedRoutinesBySlot.value.get(slot) ?? [];
+}
+
+const gridContainer = ref<HTMLElement | null>(null);
+
+watch(
+    () => props.routines,
+    async () => {
+        await nextTick();
+
+        if (!gridContainer.value) {
+            return;
+        }
+
+        let targetIndex = daySlots.findIndex((slot) => routinesForSlot(slot).length > 0);
+
+        if (targetIndex === -1) {
+            const now = new Date();
+            targetIndex = now.getHours() * 2 + (now.getMinutes() >= 30 ? 1 : 0);
+        }
+
+        gridContainer.value.scrollTop = Math.max(0, targetIndex * ROW_HEIGHT - ROW_HEIGHT * 2);
+    },
+    { immediate: true },
+);
+
+// --- create / edit panel -------------------------------------------------
+
+type PanelMode = 'create' | 'edit' | null;
+
+const panelMode = ref<PanelMode>(null);
+const editingRoutine = ref<Routine | null>(null);
+
+const createForm = useForm({
+    title: '',
+    time: '',
+});
+
+const editForm = useForm({
+    title: '',
+    time: '',
+});
+
+function closePanel() {
+    panelMode.value = null;
+    editingRoutine.value = null;
+    createForm.reset();
+    createForm.clearErrors();
+    editForm.clearErrors();
+}
+
+function openCreatePanel(prefillTime = '') {
+    panelMode.value = 'create';
+    editingRoutine.value = null;
+    createForm.reset();
+    createForm.time = prefillTime;
+}
+
+function submitCreate() {
+    createForm.transform((data) => ({ title: data.title, time: data.time || null })).post(storeRoutine.url(), {
+        preserveScroll: true,
+        onSuccess: () => {
+            toast.success('Routine added.');
+            closePanel();
+        },
+    });
+}
+
+function openEditPanel(routine: Routine) {
+    panelMode.value = 'edit';
+    editingRoutine.value = routine;
+    editForm.clearErrors();
+    editForm.title = routine.title;
+    editForm.time = routine.time ?? '';
+}
+
+function submitEdit() {
+    if (!editingRoutine.value) {
+        return;
+    }
+
+    const routine = editingRoutine.value;
+
+    editForm.transform((data) => ({ title: data.title, time: data.time || null })).put(updateRoutine.url(routine.id), {
+        preserveScroll: true,
+        onSuccess: () => {
+            toast.success('Routine updated.');
+            closePanel();
+        },
+    });
+}
+
+async function deleteEditingRoutine() {
+    if (!editingRoutine.value) {
+        return;
+    }
+
+    const routine = editingRoutine.value;
+    const confirmed = await confirmAction({
+        title: 'Delete routine?',
+        message: `"${routine.title}" will be permanently removed.`,
+        confirmLabel: 'Delete',
+        danger: true,
+    });
+
+    if (!confirmed) {
+        return;
+    }
+
+    router.delete(destroyRoutine.url(routine.id), {
+        preserveScroll: true,
+        onSuccess: () => {
+            toast.success('Routine deleted.');
+            closePanel();
+        },
+    });
+}
+</script>
+
+<template>
+    <AppLayout title="Routine">
+        <Card class="overflow-hidden">
+            <div class="-m-4">
+                <div class="flex items-center justify-between border-b border-slate-100 p-4 dark:border-slate-800">
+                    <div class="flex items-baseline gap-2">
+                        <h2 class="text-sm font-semibold text-slate-900 dark:text-slate-100">Daily Routine</h2>
+                        <span v-if="panelMode === 'create' && createForm.time" class="font-mono text-xs text-cyan-600 dark:text-cyan-400">
+                            {{ slotLabel(createForm.time) }}
+                        </span>
+                    </div>
+                    <Button v-if="panelMode === null" size="sm" @click="openCreatePanel()">+ Add</Button>
+                    <Button v-else variant="ghost" size="sm" @click="closePanel">Cancel</Button>
+                </div>
+
+                <div v-if="panelMode === 'create'" class="border-b border-slate-100 bg-slate-50/60 p-4 dark:border-slate-800 dark:bg-slate-800/30">
+                    <form class="flex flex-col gap-3" @submit.prevent="submitCreate">
+                        <p class="font-mono text-xs text-slate-400 dark:text-slate-500">New routine</p>
+                        <div class="flex flex-col gap-3 sm:flex-row">
+                            <input
+                                v-model="createForm.title"
+                                type="text"
+                                placeholder="Routine or activity…"
+                                class="flex-1 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                            />
+                            <input
+                                v-model="createForm.time"
+                                type="time"
+                                class="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                            />
+                        </div>
+                        <InputError :message="createForm.errors.title" />
+                        <div class="flex justify-end gap-2">
+                            <Button type="submit" size="sm" :disabled="createForm.processing || !createForm.title">Add</Button>
+                        </div>
+                    </form>
+                </div>
+
+                <div v-else-if="panelMode === 'edit' && editingRoutine" class="border-b border-slate-100 bg-slate-50/60 p-4 dark:border-slate-800 dark:bg-slate-800/30">
+                    <form class="flex flex-col gap-3" @submit.prevent="submitEdit">
+                        <p class="font-mono text-xs text-slate-400 dark:text-slate-500">Editing routine</p>
+                        <div class="flex flex-col gap-3 sm:flex-row">
+                            <input
+                                v-model="editForm.title"
+                                type="text"
+                                class="flex-1 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                            />
+                            <input
+                                v-model="editForm.time"
+                                type="time"
+                                class="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                            />
+                        </div>
+                        <InputError :message="editForm.errors.title" />
+                        <div class="flex justify-between gap-2">
+                            <Button type="button" variant="ghost" size="sm" @click="deleteEditingRoutine">Delete</Button>
+                            <Button type="submit" size="sm" :disabled="editForm.processing">Save</Button>
+                        </div>
+                    </form>
+                </div>
+
+                <div v-if="anytimeRoutines.length > 0" class="border-b border-slate-100 p-4 dark:border-slate-800">
+                    <p class="mb-2 font-mono text-xs text-slate-400 dark:text-slate-500">Anytime / no time set</p>
+                    <div class="flex flex-col gap-2">
+                        <button
+                            v-for="routine in anytimeRoutines"
+                            :key="`anytime-${routine.id}`"
+                            type="button"
+                            class="flex items-center justify-between rounded-md border border-slate-100 px-3 py-2 text-left hover:border-cyan-400/50 dark:border-slate-800"
+                            @click="openEditPanel(routine)"
+                        >
+                            <p class="text-sm font-medium text-slate-800 dark:text-slate-200">{{ routine.title }}</p>
+                        </button>
+                    </div>
+                </div>
+
+                <p v-if="routines.length === 0" class="border-b border-slate-100 p-4 text-sm text-slate-400 italic dark:border-slate-800 dark:text-slate-500">
+                    No routines yet.
+                </p>
+
+                <div ref="gridContainer" class="max-h-[28rem] overflow-y-auto">
+                    <div
+                        v-for="slot in daySlots"
+                        :key="slot"
+                        class="group flex min-h-10 items-stretch border-b border-slate-50 last:border-b-0 dark:border-slate-800/60"
+                    >
+                        <div class="w-20 shrink-0 border-r border-slate-50 px-3 py-2 font-mono text-[11px] text-slate-400 dark:border-slate-800/60 dark:text-slate-500">
+                            {{ slotLabel(slot) }}
+                        </div>
+                        <div class="flex flex-1 flex-wrap items-center gap-1.5 px-3 py-1.5">
+                            <template v-if="routinesForSlot(slot).length > 0">
+                                <button
+                                    v-for="routine in routinesForSlot(slot)"
+                                    :key="routine.id"
+                                    type="button"
+                                    class="truncate rounded bg-cyan-500/15 px-2 py-1 text-xs text-cyan-700 transition hover:brightness-110 dark:text-cyan-300"
+                                    @click="openEditPanel(routine)"
+                                >
+                                    {{ routine.title }}
+                                </button>
+                            </template>
+                            <button
+                                v-else
+                                type="button"
+                                class="w-full text-left font-mono text-[11px] text-slate-300 opacity-0 transition group-hover:opacity-100 dark:text-slate-700"
+                                @click="openCreatePanel(slot)"
+                            >
+                                + add
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </Card>
+    </AppLayout>
+</template>
