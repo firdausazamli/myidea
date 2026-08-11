@@ -51,6 +51,15 @@ test('store validates required title, time format, and end time ordering', funct
         ->assertSessionHasErrors('end_time');
 });
 
+test('store allows multiple routines to share the same time', function () {
+    $this->post('/routines', ['title' => 'Stretch', 'time' => '07:00'])->assertRedirect();
+    $this->post('/routines', ['title' => 'Coffee', 'time' => '07:00'])->assertRedirect();
+
+    $this->assertDatabaseCount('routines', 2);
+    $this->assertDatabaseHas('routines', ['title' => 'Stretch', 'time' => '07:00']);
+    $this->assertDatabaseHas('routines', ['title' => 'Coffee', 'time' => '07:00']);
+});
+
 test('update modifies a routine', function () {
     $routine = Routine::factory()->create(['title' => 'Old title', 'time' => null, 'end_time' => null]);
 

@@ -350,35 +350,33 @@ async function deleteEditingRoutine() {
                             {{ slotLabel(slot) }}
                         </div>
                         <div class="flex flex-1 flex-wrap items-center gap-1.5 px-3 py-1.5">
-                            <template v-if="routinesForSlot(slot).length > 0">
-                                <button
-                                    v-for="occupant in routinesForSlot(slot)"
-                                    :key="`${occupant.routine.id}-${occupant.isStart ? 'start' : 'cont'}`"
-                                    type="button"
-                                    :title="occupant.routine.title"
-                                    :class="[
-                                        'transition hover:brightness-110',
-                                        occupant.isStart
-                                            ? 'truncate rounded bg-cyan-500/15 px-2 py-1 text-xs text-cyan-700 dark:text-cyan-300'
-                                            : 'h-1.5 w-6 rounded-full bg-cyan-500/40 dark:bg-cyan-400/40',
-                                    ]"
-                                    @click="openEditPanel(occupant.routine)"
-                                >
-                                    <template v-if="occupant.isStart">
-                                        {{ occupant.routine.title }}
-                                        <span v-if="occupant.routine.end_time" class="ml-1 font-mono text-[10px] opacity-70">
-                                            → {{ slotLabel(occupant.routine.end_time) }}
-                                        </span>
-                                    </template>
-                                </button>
-                            </template>
                             <button
-                                v-else
+                                v-for="occupant in routinesForSlot(slot)"
+                                :key="`${occupant.routine.id}-${occupant.isStart ? 'start' : 'cont'}`"
                                 type="button"
-                                class="w-full text-left font-mono text-[11px] text-slate-300 opacity-0 transition group-hover:opacity-100 dark:text-slate-700"
+                                :title="occupant.routine.title"
+                                :class="[
+                                    'truncate rounded px-2 py-1 text-xs transition hover:brightness-110',
+                                    occupant.isStart
+                                        ? 'bg-cyan-500/15 text-cyan-700 dark:text-cyan-300'
+                                        : 'bg-cyan-500/10 text-cyan-700/70 dark:text-cyan-300/60',
+                                ]"
+                                @click="openEditPanel(occupant.routine)"
+                            >
+                                {{ occupant.routine.title }}
+                                <span v-if="occupant.isStart && occupant.routine.end_time" class="ml-1 font-mono text-[10px] opacity-70">
+                                    → {{ slotLabel(occupant.routine.end_time) }}
+                                </span>
+                            </button>
+                            <button
+                                type="button"
+                                :class="[
+                                    'text-left font-mono text-[11px] text-slate-300 opacity-0 transition group-hover:opacity-100 dark:text-slate-700',
+                                    routinesForSlot(slot).length === 0 ? 'w-full' : '',
+                                ]"
                                 @click="openCreatePanel(slot)"
                             >
-                                + add
+                                {{ routinesForSlot(slot).length === 0 ? '+ add' : '+ add another' }}
                             </button>
                         </div>
                     </div>
