@@ -439,7 +439,7 @@ async function deleteEditingRoutine() {
                     No routines have a time set.
                 </p>
 
-                <div ref="gridContainer" class="max-h-[28rem] overflow-y-auto">
+                <div ref="gridContainer" class="scrollbar-thin max-h-[28rem] overflow-y-auto">
                     <div
                         v-for="slot in visibleDaySlots"
                         :key="slot"
@@ -508,7 +508,7 @@ async function deleteEditingRoutine() {
                     No weekly goals yet. Edit a routine and check "Track as weekly goal" to add it here.
                 </p>
 
-                <div v-else class="overflow-x-auto p-4">
+                <div v-else class="scrollbar-thin overflow-x-auto p-4">
                     <table class="w-full border-collapse text-sm">
                         <thead>
                             <tr>

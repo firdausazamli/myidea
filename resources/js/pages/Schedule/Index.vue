@@ -432,7 +432,7 @@ function statusLabel(status: TaskStatus | MilestoneStatus): string {
             </div>
         </div>
 
-        <Card class="mb-6 overflow-x-auto">
+        <Card class="scrollbar-thin mb-6 overflow-x-auto">
             <div class="min-w-[640px]">
                 <div class="grid grid-cols-7 gap-px border-b border-slate-100 pb-2 dark:border-slate-800">
                     <div v-for="label in weekDayLabels" :key="label" class="text-center font-mono text-xs text-slate-400 dark:text-slate-500">
@@ -642,7 +642,7 @@ function statusLabel(status: TaskStatus | MilestoneStatus): string {
                     Nothing scheduled this day.
                 </p>
 
-                <div ref="gridContainer" class="max-h-[28rem] overflow-y-auto">
+                <div ref="gridContainer" class="scrollbar-thin max-h-[28rem] overflow-y-auto">
                     <div
                         v-for="slot in daySlots"
                         :key="slot"

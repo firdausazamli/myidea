@@ -156,7 +156,7 @@ return false;
                     <div v-if="props.dueTasks.length === 0" class="flex h-full items-center justify-center">
                         <EmptyState title="Nothing due" description="You're all caught up." />
                     </div>
-                    <div v-else class="flex h-full flex-col gap-2 overflow-y-auto pr-1">
+                    <div v-else class="scrollbar-thin flex h-full flex-col gap-2 overflow-y-auto pr-1">
                         <Link
                             v-for="task in props.dueTasks"
                             :key="task.id"
@@ -181,7 +181,7 @@ return false;
                     <div v-if="props.activeMilestones.length === 0" class="flex h-full items-center justify-center">
                         <EmptyState title="No active milestones" description="Set a milestone active to see it here." />
                     </div>
-                    <div v-else class="flex h-full flex-col gap-3 overflow-y-auto pr-1">
+                    <div v-else class="scrollbar-thin flex h-full flex-col gap-3 overflow-y-auto pr-1">
                         <Link
                             v-for="milestone in props.activeMilestones"
                             :key="milestone.id"
