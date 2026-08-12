@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { router, useForm } from '@inertiajs/vue3';
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { store as storeMilestone, update as updateMilestone, destroy as destroyMilestone } from '@/actions/App/Http/Controllers/MilestoneController';
 import { store as storeTask, update as updateTask, destroy as destroyTask } from '@/actions/App/Http/Controllers/TaskController';
 import Badge from '@/components/ui/Badge.vue';
@@ -83,7 +83,7 @@ function toKey(date: Date): string {
 const today = new Date();
 const todayKey = toKey(today);
 
-const viewMode = ref<'month' | 'week'>('month');
+const viewMode = ref<'month' | 'week'>('week');
 const anchor = ref(new Date(today.getFullYear(), today.getMonth(), today.getDate()));
 const selectedKey = ref<string | null>(todayKey);
 
@@ -133,10 +133,26 @@ function eventsFor(key: string): CalendarEvent[] {
     return eventsByDate.value.get(key) ?? [];
 }
 
+const calendarScrollRef = ref<InstanceType<typeof Card> | null>(null);
+
+function scrollToToday() {
+    nextTick(() => {
+        const container = calendarScrollRef.value?.$el as HTMLElement | undefined;
+        const todayCell = container?.querySelector<HTMLElement>(`[data-day-key="${todayKey}"]`);
+
+        todayCell?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    });
+}
+
 function goToday() {
     anchor.value = new Date(today.getFullYear(), today.getMonth(), today.getDate());
     selectedKey.value = todayKey;
+    scrollToToday();
 }
+
+onMounted(scrollToToday);
+
+watch(viewMode, scrollToToday);
 
 function navigate(direction: 1 | -1) {
     const next = new Date(anchor.value);
@@ -432,7 +448,7 @@ function statusLabel(status: TaskStatus | MilestoneStatus): string {
             </div>
         </div>
 
-        <Card class="scrollbar-thin mb-6 overflow-x-auto">
+        <Card ref="calendarScrollRef" class="scrollbar-thin mb-6 overflow-x-auto">
             <div class="min-w-[640px]">
                 <div class="grid grid-cols-7 gap-px border-b border-slate-100 pb-2 dark:border-slate-800">
                     <div v-for="label in weekDayLabels" :key="label" class="text-center font-mono text-xs text-slate-400 dark:text-slate-500">
@@ -445,6 +461,7 @@ function statusLabel(status: TaskStatus | MilestoneStatus): string {
                         v-for="day in monthWeeks.flat()"
                         :key="day.key"
                         type="button"
+                        :data-day-key="day.key"
                         :class="[
                             'flex min-h-[84px] flex-col items-start gap-1 rounded-md border p-1.5 text-left transition',
                             day.inMonth
@@ -492,6 +509,7 @@ function statusLabel(status: TaskStatus | MilestoneStatus): string {
                         v-for="day in weekDays"
                         :key="day.key"
                         type="button"
+                        :data-day-key="day.key"
                         :class="[
                             'flex min-h-[160px] flex-col items-start gap-1 rounded-md border p-1.5 text-left transition',
                             'border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900/40',
