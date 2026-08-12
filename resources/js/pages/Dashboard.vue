@@ -152,44 +152,52 @@ return false;
         <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <section>
                 <h2 class="mb-3 text-base font-semibold text-slate-900 dark:text-slate-100">Due today &amp; overdue</h2>
-                <EmptyState v-if="props.dueTasks.length === 0" title="Nothing due" description="You're all caught up." />
-                <div v-else class="flex flex-col gap-2">
-                    <Link
-                        v-for="task in props.dueTasks"
-                        :key="task.id"
-                        :href="`/tasks/${task.id}`"
-                        class="flex items-center justify-between rounded-md border border-slate-200 bg-white px-3 py-2 hover:border-cyan-400/50 dark:border-slate-800 dark:bg-slate-900/60"
-                    >
-                        <div class="min-w-0">
-                            <p class="truncate text-sm font-medium text-slate-800 dark:text-slate-200">{{ task.title }}</p>
-                            <p :class="['font-mono text-xs', isOverdue(task.due_date) ? 'text-rose-500' : 'text-slate-400 dark:text-slate-500']">
-                                {{ isOverdue(task.due_date) ? 'Overdue · ' : 'Due ' }}{{ formatDate(task.due_date) }}
-                            </p>
-                        </div>
-                        <Badge :color="taskPriorityMeta[task.priority].color">{{ taskPriorityMeta[task.priority].label }}</Badge>
-                    </Link>
+                <div class="h-56">
+                    <div v-if="props.dueTasks.length === 0" class="flex h-full items-center justify-center">
+                        <EmptyState title="Nothing due" description="You're all caught up." />
+                    </div>
+                    <div v-else class="flex h-full flex-col gap-2 overflow-y-auto pr-1">
+                        <Link
+                            v-for="task in props.dueTasks"
+                            :key="task.id"
+                            :href="`/tasks/${task.id}`"
+                            class="flex items-center justify-between rounded-md border border-slate-200 bg-white px-3 py-2 hover:border-cyan-400/50 dark:border-slate-800 dark:bg-slate-900/60"
+                        >
+                            <div class="min-w-0">
+                                <p class="truncate text-sm font-medium text-slate-800 dark:text-slate-200">{{ task.title }}</p>
+                                <p :class="['font-mono text-xs', isOverdue(task.due_date) ? 'text-rose-500' : 'text-slate-400 dark:text-slate-500']">
+                                    {{ isOverdue(task.due_date) ? 'Overdue · ' : 'Due ' }}{{ formatDate(task.due_date) }}
+                                </p>
+                            </div>
+                            <Badge :color="taskPriorityMeta[task.priority].color">{{ taskPriorityMeta[task.priority].label }}</Badge>
+                        </Link>
+                    </div>
                 </div>
             </section>
 
             <section>
                 <h2 class="mb-3 text-base font-semibold text-slate-900 dark:text-slate-100">Active milestones</h2>
-                <EmptyState v-if="props.activeMilestones.length === 0" title="No active milestones" description="Set a milestone active to see it here." />
-                <div v-else class="flex flex-col gap-3">
-                    <Link
-                        v-for="milestone in props.activeMilestones"
-                        :key="milestone.id"
-                        :href="`/milestones/${milestone.id}`"
-                        class="block rounded-md border border-slate-200 bg-white px-3 py-2 hover:border-cyan-400/50 dark:border-slate-800 dark:bg-slate-900/60"
-                    >
-                        <div class="flex items-center justify-between">
-                            <p class="text-sm font-medium text-slate-800 dark:text-slate-200">{{ milestone.title }}</p>
-                            <Badge :color="milestoneStatusMeta[milestone.status].color">{{ milestoneStatusMeta[milestone.status].label }}</Badge>
-                        </div>
-                        <p class="mt-1 font-mono text-xs text-slate-400 dark:text-slate-500">Target {{ formatDate(milestone.target_date) }}</p>
-                        <div class="mt-2">
-                            <ProgressBar :value="milestone.progress ?? 0" />
-                        </div>
-                    </Link>
+                <div class="h-56">
+                    <div v-if="props.activeMilestones.length === 0" class="flex h-full items-center justify-center">
+                        <EmptyState title="No active milestones" description="Set a milestone active to see it here." />
+                    </div>
+                    <div v-else class="flex h-full flex-col gap-3 overflow-y-auto pr-1">
+                        <Link
+                            v-for="milestone in props.activeMilestones"
+                            :key="milestone.id"
+                            :href="`/milestones/${milestone.id}`"
+                            class="block rounded-md border border-slate-200 bg-white px-3 py-2 hover:border-cyan-400/50 dark:border-slate-800 dark:bg-slate-900/60"
+                        >
+                            <div class="flex items-center justify-between">
+                                <p class="text-sm font-medium text-slate-800 dark:text-slate-200">{{ milestone.title }}</p>
+                                <Badge :color="milestoneStatusMeta[milestone.status].color">{{ milestoneStatusMeta[milestone.status].label }}</Badge>
+                            </div>
+                            <p class="mt-1 font-mono text-xs text-slate-400 dark:text-slate-500">Target {{ formatDate(milestone.target_date) }}</p>
+                            <div class="mt-2">
+                                <ProgressBar :value="milestone.progress ?? 0" />
+                            </div>
+                        </Link>
+                    </div>
                 </div>
             </section>
 
