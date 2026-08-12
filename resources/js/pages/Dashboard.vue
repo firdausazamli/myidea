@@ -2,6 +2,7 @@
 import { Link, router, useForm } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import { store as storeIdea } from '@/actions/App/Http/Controllers/IdeaController';
+import { toggle as toggleRoutineCompletion } from '@/actions/App/Http/Controllers/RoutineCompletionController';
 import { store as storeTask } from '@/actions/App/Http/Controllers/TaskController';
 import Badge from '@/components/ui/Badge.vue';
 import Button from '@/components/ui/Button.vue';
@@ -11,18 +12,50 @@ import ProgressBar from '@/components/ui/ProgressBar.vue';
 import { useToast } from '@/composables/useToast';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { formatDate, ideaStatusMeta, milestoneStatusMeta, taskPriorityMeta } from '@/lib/status';
-import type { Idea, Milestone, Task } from '@/types';
+import type { Idea, Milestone, Routine, Task } from '@/types';
 
 const props = defineProps<{
     dueTasks: Task[];
     activeMilestones: Milestone[];
     recentIdeas: Idea[];
+    todayRoutines: Routine[];
     stats: {
         openTasks: number;
         completedThisWeek: number;
         activeMilestones: number;
+        routinesCompletedToday: number;
+        routinesTotal: number;
     };
 }>();
+
+const todayDateKey = new Date().toLocaleDateString('en-CA');
+
+function isRoutineDone(routine: Routine): boolean {
+    return (routine.completions ?? []).length > 0;
+}
+
+function toggleRoutine(routine: Routine) {
+    router.post(
+        toggleRoutineCompletion.url(routine.id),
+        { date: todayDateKey },
+        {
+            preserveScroll: true,
+            preserveState: true,
+        },
+    );
+}
+
+function formatTime(time: string | null): string {
+    if (!time) {
+        return '';
+    }
+
+    const [h, m] = time.split(':').map(Number);
+    const period = h < 12 ? 'AM' : 'PM';
+    const hour12 = h % 12 === 0 ? 12 : h % 12;
+
+    return `${hour12}:${String(m).padStart(2, '0')} ${period}`;
+}
 
 const toast = useToast();
 
@@ -97,7 +130,7 @@ return false;
             </form>
         </Card>
 
-        <div class="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div class="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Card>
                 <p class="font-mono text-xs text-slate-400 dark:text-slate-500">Open tasks</p>
                 <p class="mt-1 text-2xl font-semibold text-slate-900 dark:text-slate-100">{{ props.stats.openTasks }}</p>
@@ -109,6 +142,10 @@ return false;
             <Card>
                 <p class="font-mono text-xs text-slate-400 dark:text-slate-500">Active milestones</p>
                 <p class="mt-1 text-2xl font-semibold text-cyan-500">{{ props.stats.activeMilestones }}</p>
+            </Card>
+            <Card>
+                <p class="font-mono text-xs text-slate-400 dark:text-slate-500">Routines today</p>
+                <p class="mt-1 text-2xl font-semibold text-amber-500">{{ props.stats.routinesCompletedToday }}/{{ props.stats.routinesTotal }}</p>
             </Card>
         </div>
 
@@ -153,6 +190,42 @@ return false;
                             <ProgressBar :value="milestone.progress ?? 0" />
                         </div>
                     </Link>
+                </div>
+            </section>
+
+            <section>
+                <h2 class="mb-3 text-base font-semibold text-slate-900 dark:text-slate-100">Today's routines</h2>
+                <EmptyState v-if="props.todayRoutines.length === 0" title="No routines yet" description="Add one from the Routine page." />
+                <div v-else class="flex flex-col gap-2">
+                    <button
+                        v-for="routine in props.todayRoutines"
+                        :key="routine.id"
+                        type="button"
+                        class="flex items-center justify-between gap-3 rounded-md border border-slate-200 bg-white px-3 py-2 text-left hover:border-cyan-400/50 dark:border-slate-800 dark:bg-slate-900/60"
+                        @click="toggleRoutine(routine)"
+                    >
+                        <div class="min-w-0">
+                            <p
+                                :class="[
+                                    'truncate text-sm font-medium',
+                                    isRoutineDone(routine) ? 'text-slate-400 line-through dark:text-slate-600' : 'text-slate-800 dark:text-slate-200',
+                                ]"
+                            >
+                                {{ routine.title }}
+                            </p>
+                            <p v-if="routine.time" class="font-mono text-xs text-slate-400 dark:text-slate-500">{{ formatTime(routine.time) }}</p>
+                        </div>
+                        <span
+                            :class="[
+                                'inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border text-xs transition',
+                                isRoutineDone(routine)
+                                    ? 'border-cyan-500 bg-cyan-500 text-white'
+                                    : 'border-slate-300 bg-white dark:border-slate-600 dark:bg-slate-800',
+                            ]"
+                        >
+                            <span v-if="isRoutineDone(routine)">✓</span>
+                        </span>
+                    </button>
                 </div>
             </section>
 

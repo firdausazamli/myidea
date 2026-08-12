@@ -4,11 +4,12 @@ use App\Enums\MilestoneStatus;
 use App\Enums\TaskStatus;
 use App\Models\Idea;
 use App\Models\Milestone;
+use App\Models\Routine;
 use App\Models\Task;
 use Illuminate\Support\Carbon;
 use Inertia\Testing\AssertableInertia as Assert;
 
-test('dashboard shows due tasks, active milestones, recent ideas, and stats', function () {
+test('dashboard shows due tasks, active milestones, recent ideas, routines, and stats', function () {
     $overdueTask = Task::factory()->create([
         'status' => TaskStatus::Todo,
         'due_date' => Carbon::yesterday(),
@@ -28,6 +29,10 @@ test('dashboard shows due tasks, active milestones, recent ideas, and stats', fu
 
     $idea = Idea::factory()->create();
 
+    $completedRoutine = Routine::factory()->create(['title' => 'Morning run']);
+    $completedRoutine->completions()->create(['date' => Carbon::today()]);
+    Routine::factory()->create(['title' => 'Evening read']);
+
     $this->get('/')
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
@@ -37,9 +42,12 @@ test('dashboard shows due tasks, active milestones, recent ideas, and stats', fu
             ->has('activeMilestones', 1)
             ->where('activeMilestones.0.id', $activeMilestone->id)
             ->has('recentIdeas')
+            ->has('todayRoutines', 2)
             ->where('stats.openTasks', 2)
             ->where('stats.completedThisWeek', 1)
             ->where('stats.activeMilestones', 1)
+            ->where('stats.routinesCompletedToday', 1)
+            ->where('stats.routinesTotal', 2)
         );
 
     expect($idea)->not->toBeNull();

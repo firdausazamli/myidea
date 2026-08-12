@@ -6,6 +6,7 @@ use App\Enums\MilestoneStatus;
 use App\Enums\TaskStatus;
 use App\Models\Idea;
 use App\Models\Milestone;
+use App\Models\Routine;
 use App\Models\Task;
 use Illuminate\Support\Carbon;
 use Inertia\Inertia;
@@ -18,7 +19,15 @@ class DashboardController extends Controller
      */
     public function __invoke(): Response
     {
+        $today = Carbon::today()->toDateString();
+
+        $todayRoutines = Routine::query()
+            ->orderByRaw('time IS NULL, time asc')
+            ->with(['completions' => fn ($query) => $query->whereDate('date', $today)])
+            ->get();
+
         return Inertia::render('Dashboard', [
+            'todayRoutines' => $todayRoutines,
             'dueTasks' => Task::query()
                 ->where('status', '!=', TaskStatus::Done)
                 ->whereNotNull('due_date')
@@ -46,6 +55,8 @@ class DashboardController extends Controller
                     ->whereBetween('updated_at', [Carbon::now()->startOfWeek(), Carbon::now()->endOfWeek()])
                     ->count(),
                 'activeMilestones' => Milestone::query()->where('status', MilestoneStatus::Active)->count(),
+                'routinesCompletedToday' => $todayRoutines->filter(fn (Routine $routine) => $routine->completions->isNotEmpty())->count(),
+                'routinesTotal' => $todayRoutines->count(),
             ],
         ]);
     }
