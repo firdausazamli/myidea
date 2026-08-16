@@ -100,7 +100,9 @@ function routinesForSlot(slot: string): SlotOccupant[] {
 
 const showOnlyScheduled = ref(false);
 
-const visibleDaySlots = computed(() => (showOnlyScheduled.value ? daySlots.filter((slot) => routinesForSlot(slot).length > 0) : daySlots));
+const visibleDaySlots = computed(() =>
+    showOnlyScheduled.value ? daySlots.filter((slot) => routinesForSlot(slot).some((occupant) => occupant.isStart)) : daySlots,
+);
 
 const gridContainer = ref<HTMLElement | null>(null);
 
