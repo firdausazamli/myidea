@@ -33,7 +33,7 @@ const mobileMenuOpen = ref(false);
                             class="flex h-6 w-6 items-center justify-center rounded bg-cyan-500/10 text-cyan-500 shadow-[0_0_12px_-2px_rgba(34,211,238,0.6)] dark:text-cyan-400"
                             >◆</span
                         >
-                        <span class="text-slate-900 dark:text-slate-100">idea<span class="text-cyan-500 dark:text-cyan-400">::</span>tracker</span>
+                        <span class="text-slate-900 dark:text-slate-100">my<span class="text-cyan-500 dark:text-cyan-400">::</span>idea</span>
                     </Link>
 
                     <nav class="hidden items-center gap-1 md:flex">
