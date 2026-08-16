@@ -14,7 +14,7 @@ class RoutineController extends Controller
 {
     public function index(): Response
     {
-        $weekStart = Carbon::now()->startOfWeek();
+        $weekStart = Carbon::now()->startOfWeek(Carbon::SATURDAY);
 
         $routines = Routine::query()
             ->orderByRaw('time IS NULL, time asc')
