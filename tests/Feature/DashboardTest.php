@@ -29,7 +29,7 @@ test('dashboard shows due tasks, active milestones, recent ideas, routines, and 
 
     $idea = Idea::factory()->create();
 
-    $completedRoutine = Routine::factory()->create(['title' => 'Morning run']);
+    $completedRoutine = Routine::factory()->create(['title' => 'Morning run', 'track_weekly' => true]);
     $completedRoutine->completions()->create(['date' => Carbon::today()]);
     Routine::factory()->create(['title' => 'Evening read']);
 
@@ -42,7 +42,8 @@ test('dashboard shows due tasks, active milestones, recent ideas, routines, and 
             ->has('activeMilestones', 1)
             ->where('activeMilestones.0.id', $activeMilestone->id)
             ->has('recentIdeas')
-            ->has('todayRoutines', 2)
+            ->has('weeklyGoalRoutines', 1)
+            ->where('weeklyGoalRoutines.0.id', $completedRoutine->id)
             ->where('stats.openTasks', 2)
             ->where('stats.completedThisWeek', 1)
             ->where('stats.activeMilestones', 1)

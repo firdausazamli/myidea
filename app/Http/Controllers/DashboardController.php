@@ -26,8 +26,17 @@ class DashboardController extends Controller
             ->with(['completions' => fn ($query) => $query->whereDate('date', $today)])
             ->get();
 
+        $weekStart = Carbon::now()->startOfWeek(Carbon::SATURDAY)->toDateString();
+        $weekEnd = Carbon::now()->startOfWeek(Carbon::SATURDAY)->addDays(6)->toDateString();
+
+        $weeklyGoalRoutines = Routine::query()
+            ->where('track_weekly', true)
+            ->orderByRaw('time IS NULL, time asc')
+            ->with(['completions' => fn ($query) => $query->whereBetween('date', [$weekStart, $weekEnd])])
+            ->get();
+
         return Inertia::render('Dashboard', [
-            'todayRoutines' => $todayRoutines,
+            'weeklyGoalRoutines' => $weeklyGoalRoutines,
             'dueTasks' => Task::query()
                 ->where('status', '!=', TaskStatus::Done)
                 ->whereNotNull('due_date')

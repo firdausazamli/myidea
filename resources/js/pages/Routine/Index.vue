@@ -98,7 +98,7 @@ function routinesForSlot(slot: string): SlotOccupant[] {
     return timedRoutinesBySlot.value.get(slot) ?? [];
 }
 
-const showOnlyScheduled = ref(false);
+const showOnlyScheduled = ref(true);
 
 const visibleDaySlots = computed(() =>
     showOnlyScheduled.value ? daySlots.filter((slot) => routinesForSlot(slot).some((occupant) => occupant.isStart)) : daySlots,

@@ -18,7 +18,7 @@ const props = defineProps<{
     dueTasks: Task[];
     activeMilestones: Milestone[];
     recentIdeas: Idea[];
-    todayRoutines: Routine[];
+    weeklyGoalRoutines: Routine[];
     stats: {
         openTasks: number;
         completedThisWeek: number;
@@ -30,8 +30,12 @@ const props = defineProps<{
 
 const todayDateKey = new Date().toLocaleDateString('en-CA');
 
-function isRoutineDone(routine: Routine): boolean {
-    return (routine.completions ?? []).length > 0;
+function isRoutineDoneToday(routine: Routine): boolean {
+    return (routine.completions ?? []).some((completion) => completion.date.slice(0, 10) === todayDateKey);
+}
+
+function weeklyCompletedCount(routine: Routine): number {
+    return (routine.completions ?? []).length;
 }
 
 function toggleRoutine(routine: Routine) {
@@ -43,18 +47,6 @@ function toggleRoutine(routine: Routine) {
             preserveState: true,
         },
     );
-}
-
-function formatTime(time: string | null): string {
-    if (!time) {
-        return '';
-    }
-
-    const [h, m] = time.split(':').map(Number);
-    const period = h < 12 ? 'AM' : 'PM';
-    const hour12 = h % 12 === 0 ? 12 : h % 12;
-
-    return `${hour12}:${String(m).padStart(2, '0')} ${period}`;
 }
 
 const toast = useToast();
@@ -202,11 +194,15 @@ return false;
             </section>
 
             <section>
-                <h2 class="mb-3 text-base font-semibold text-slate-900 dark:text-slate-100">Today's routines</h2>
-                <EmptyState v-if="props.todayRoutines.length === 0" title="No routines yet" description="Add one from the Routine page." />
+                <h2 class="mb-3 text-base font-semibold text-slate-900 dark:text-slate-100">Weekly Goal</h2>
+                <EmptyState
+                    v-if="props.weeklyGoalRoutines.length === 0"
+                    title="No weekly goals yet"
+                    description="Edit a routine and mark it as a weekly goal."
+                />
                 <div v-else class="flex flex-col gap-2">
                     <button
-                        v-for="routine in props.todayRoutines"
+                        v-for="routine in props.weeklyGoalRoutines"
                         :key="routine.id"
                         type="button"
                         class="flex items-center justify-between gap-3 rounded-md border border-slate-200 bg-white px-3 py-2 text-left hover:border-cyan-400/50 dark:border-slate-800 dark:bg-slate-900/60"
@@ -216,22 +212,24 @@ return false;
                             <p
                                 :class="[
                                     'truncate text-sm font-medium',
-                                    isRoutineDone(routine) ? 'text-slate-400 line-through dark:text-slate-600' : 'text-slate-800 dark:text-slate-200',
+                                    isRoutineDoneToday(routine)
+                                        ? 'text-slate-400 line-through dark:text-slate-600'
+                                        : 'text-slate-800 dark:text-slate-200',
                                 ]"
                             >
                                 {{ routine.title }}
                             </p>
-                            <p v-if="routine.time" class="font-mono text-xs text-slate-400 dark:text-slate-500">{{ formatTime(routine.time) }}</p>
+                            <p class="font-mono text-xs text-slate-400 dark:text-slate-500">{{ weeklyCompletedCount(routine) }}/7 this week</p>
                         </div>
                         <span
                             :class="[
                                 'inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border text-xs transition',
-                                isRoutineDone(routine)
+                                isRoutineDoneToday(routine)
                                     ? 'border-cyan-500 bg-cyan-500 text-white'
                                     : 'border-slate-300 bg-white dark:border-slate-600 dark:bg-slate-800',
                             ]"
                         >
-                            <span v-if="isRoutineDone(routine)">✓</span>
+                            <span v-if="isRoutineDoneToday(routine)">✓</span>
                         </span>
                     </button>
                 </div>
