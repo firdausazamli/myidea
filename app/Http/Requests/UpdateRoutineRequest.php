@@ -27,6 +27,19 @@ class UpdateRoutineRequest extends FormRequest
             'time' => ['nullable', 'date_format:H:i', 'required_with:end_time'],
             'end_time' => ['nullable', 'date_format:H:i', 'after:time'],
             'track_weekly' => ['sometimes', 'boolean'],
+            'has_timer' => ['sometimes', 'boolean', function ($attribute, $value, $fail): void {
+                if (! $value) {
+                    return;
+                }
+
+                if (! $this->boolean('track_weekly')) {
+                    $fail('A timer requires the routine to be tracked as a weekly goal.');
+                }
+
+                if (! $this->input('end_time')) {
+                    $fail('A timer requires an end time.');
+                }
+            }],
         ];
     }
 }

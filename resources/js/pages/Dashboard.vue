@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { Link, router, useForm } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { onMounted, onUnmounted, ref, watch } from 'vue';
 import { store as storeIdea } from '@/actions/App/Http/Controllers/IdeaController';
 import { toggle as toggleRoutineCompletion } from '@/actions/App/Http/Controllers/RoutineCompletionController';
+import { start as startRoutineTimer, stop as stopRoutineTimer } from '@/actions/App/Http/Controllers/RoutineTimerController';
 import { store as storeTask } from '@/actions/App/Http/Controllers/TaskController';
 import Badge from '@/components/ui/Badge.vue';
 import Button from '@/components/ui/Button.vue';
@@ -48,6 +49,80 @@ function toggleRoutine(routine: Routine) {
         },
     );
 }
+
+// --- routine timers --------------------------------------------------
+
+const now = ref(Date.now());
+let tickInterval: ReturnType<typeof setInterval> | undefined;
+
+onMounted(() => {
+    tickInterval = setInterval(() => {
+        now.value = Date.now();
+    }, 1000);
+});
+
+onUnmounted(() => {
+    clearInterval(tickInterval);
+});
+
+function timeToday(time: string): Date {
+    const [h, m] = time.split(':').map(Number);
+    const date = new Date(now.value);
+    date.setHours(h, m, 0, 0);
+
+    return date;
+}
+
+function canStartTimer(routine: Routine): boolean {
+    if (!routine.end_time) {
+        return false;
+    }
+
+    return now.value < timeToday(routine.end_time).getTime();
+}
+
+function timerRemainingSeconds(routine: Routine): number {
+    if (!routine.timer_started_at || !routine.end_time) {
+        return 0;
+    }
+
+    return Math.max(0, Math.floor((timeToday(routine.end_time).getTime() - now.value) / 1000));
+}
+
+function formatCountdown(seconds: number): string {
+    const m = Math.floor(seconds / 60);
+    const s = seconds % 60;
+
+    return `${m}:${String(s).padStart(2, '0')}`;
+}
+
+function startTimer(routine: Routine) {
+    router.post(startRoutineTimer.url(routine.id), {}, { preserveScroll: true, preserveState: true });
+}
+
+function stopTimer(routine: Routine) {
+    router.post(stopRoutineTimer.url(routine.id), {}, { preserveScroll: true, preserveState: true });
+}
+
+const elapsedTimersReloaded = new Set<number>();
+
+watch(now, () => {
+    const anyElapsed = props.weeklyGoalRoutines.some(
+        (routine) => routine.timer_started_at && timerRemainingSeconds(routine) <= 0 && !elapsedTimersReloaded.has(routine.id),
+    );
+
+    if (!anyElapsed) {
+        return;
+    }
+
+    for (const routine of props.weeklyGoalRoutines) {
+        if (routine.timer_started_at && timerRemainingSeconds(routine) <= 0) {
+            elapsedTimersReloaded.add(routine.id);
+        }
+    }
+
+    router.reload({ only: ['weeklyGoalRoutines', 'stats'] });
+});
 
 const toast = useToast();
 
@@ -201,14 +276,12 @@ return false;
                     description="Edit a routine and mark it as a weekly goal."
                 />
                 <div v-else class="flex flex-col gap-2">
-                    <button
+                    <div
                         v-for="routine in props.weeklyGoalRoutines"
                         :key="routine.id"
-                        type="button"
-                        class="flex items-center justify-between gap-3 rounded-md border border-slate-200 bg-white px-3 py-2 text-left hover:border-cyan-400/50 dark:border-slate-800 dark:bg-slate-900/60"
-                        @click="toggleRoutine(routine)"
+                        class="flex items-center justify-between gap-3 rounded-md border border-slate-200 bg-white px-3 py-2 dark:border-slate-800 dark:bg-slate-900/60"
                     >
-                        <div class="min-w-0">
+                        <button type="button" class="min-w-0 flex-1 text-left" @click="toggleRoutine(routine)">
                             <p
                                 :class="[
                                     'truncate text-sm font-medium',
@@ -219,19 +292,38 @@ return false;
                             >
                                 {{ routine.title }}
                             </p>
-                            <p class="font-mono text-xs text-slate-400 dark:text-slate-500">{{ weeklyCompletedCount(routine) }}/7 this week</p>
+                            <p class="font-mono text-xs text-slate-400 dark:text-slate-500">
+                                <template v-if="routine.timer_started_at">{{ formatCountdown(timerRemainingSeconds(routine)) }} left</template>
+                                <template v-else>{{ weeklyCompletedCount(routine) }}/7 this week</template>
+                            </p>
+                        </button>
+
+                        <div class="flex shrink-0 items-center gap-2">
+                            <Button v-if="routine.timer_started_at" variant="secondary" size="sm" @click="stopTimer(routine)">Stop</Button>
+                            <template v-else>
+                                <Button
+                                    v-if="routine.has_timer && !isRoutineDoneToday(routine) && canStartTimer(routine)"
+                                    variant="secondary"
+                                    size="sm"
+                                    @click="startTimer(routine)"
+                                >
+                                    Start
+                                </Button>
+                                <button
+                                    type="button"
+                                    :class="[
+                                        'inline-flex h-5 w-5 items-center justify-center rounded border text-xs transition',
+                                        isRoutineDoneToday(routine)
+                                            ? 'border-cyan-500 bg-cyan-500 text-white'
+                                            : 'border-slate-300 bg-white dark:border-slate-600 dark:bg-slate-800',
+                                    ]"
+                                    @click="toggleRoutine(routine)"
+                                >
+                                    <span v-if="isRoutineDoneToday(routine)">✓</span>
+                                </button>
+                            </template>
                         </div>
-                        <span
-                            :class="[
-                                'inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border text-xs transition',
-                                isRoutineDoneToday(routine)
-                                    ? 'border-cyan-500 bg-cyan-500 text-white'
-                                    : 'border-slate-300 bg-white dark:border-slate-600 dark:bg-slate-800',
-                            ]"
-                        >
-                            <span v-if="isRoutineDoneToday(routine)">✓</span>
-                        </span>
-                    </button>
+                    </div>
                 </div>
             </section>
 

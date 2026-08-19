@@ -56,6 +56,8 @@ export interface Routine {
     time: string | null;
     end_time: string | null;
     track_weekly: boolean;
+    has_timer: boolean;
+    timer_started_at: string | null;
     completions?: RoutineCompletion[];
     created_at: string;
     updated_at: string;

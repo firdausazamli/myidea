@@ -215,6 +215,7 @@ const createForm = useForm({
     time: '',
     end_time: '',
     track_weekly: false,
+    has_timer: false,
 });
 
 const editForm = useForm({
@@ -222,6 +223,7 @@ const editForm = useForm({
     time: '',
     end_time: '',
     track_weekly: false,
+    has_timer: false,
 });
 
 function closePanel() {
@@ -241,12 +243,17 @@ function openCreatePanel(prefillTime = '') {
 
 function submitCreate() {
     createForm
-        .transform((data) => ({
-            title: data.title,
-            time: data.time || null,
-            end_time: data.time && data.end_time ? data.end_time : null,
-            track_weekly: data.track_weekly,
-        }))
+        .transform((data) => {
+            const end_time = data.time && data.end_time ? data.end_time : null;
+
+            return {
+                title: data.title,
+                time: data.time || null,
+                end_time,
+                track_weekly: data.track_weekly,
+                has_timer: data.track_weekly && end_time ? data.has_timer : false,
+            };
+        })
         .post(storeRoutine.url(), {
             preserveScroll: true,
             onSuccess: () => {
@@ -264,6 +271,7 @@ function openEditPanel(routine: Routine) {
     editForm.time = routine.time ?? '';
     editForm.end_time = routine.end_time ?? '';
     editForm.track_weekly = routine.track_weekly;
+    editForm.has_timer = routine.has_timer;
 }
 
 function submitEdit() {
@@ -274,12 +282,17 @@ function submitEdit() {
     const routine = editingRoutine.value;
 
     editForm
-        .transform((data) => ({
-            title: data.title,
-            time: data.time || null,
-            end_time: data.time && data.end_time ? data.end_time : null,
-            track_weekly: data.track_weekly,
-        }))
+        .transform((data) => {
+            const end_time = data.time && data.end_time ? data.end_time : null;
+
+            return {
+                title: data.title,
+                time: data.time || null,
+                end_time,
+                track_weekly: data.track_weekly,
+                has_timer: data.track_weekly && end_time ? data.has_timer : false,
+            };
+        })
         .put(updateRoutine.url(routine.id), {
             preserveScroll: true,
             onSuccess: () => {
@@ -364,14 +377,28 @@ async function deleteEditingRoutine() {
                         </div>
                         <InputError :message="createForm.errors.title" />
                         <InputError :message="createForm.errors.end_time" />
-                        <label class="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
-                            <input
-                                v-model="createForm.track_weekly"
-                                type="checkbox"
-                                class="rounded border-slate-300 text-cyan-600 focus:ring-cyan-500 dark:border-slate-700"
-                            />
-                            Track as weekly goal
-                        </label>
+                        <InputError :message="createForm.errors.has_timer" />
+                        <div class="flex items-center gap-4">
+                            <label class="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
+                                <input
+                                    v-model="createForm.track_weekly"
+                                    type="checkbox"
+                                    class="rounded border-slate-300 text-cyan-600 focus:ring-cyan-500 dark:border-slate-700"
+                                />
+                                Track as weekly goal
+                            </label>
+                            <label
+                                v-if="createForm.track_weekly && createForm.end_time"
+                                class="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400"
+                            >
+                                <input
+                                    v-model="createForm.has_timer"
+                                    type="checkbox"
+                                    class="rounded border-slate-300 text-cyan-600 focus:ring-cyan-500 dark:border-slate-700"
+                                />
+                                Timer
+                            </label>
+                        </div>
                         <div class="flex justify-end gap-2">
                             <Button type="submit" size="sm" :disabled="createForm.processing || !createForm.title">Add</Button>
                         </div>
@@ -401,14 +428,28 @@ async function deleteEditingRoutine() {
                         </div>
                         <InputError :message="editForm.errors.title" />
                         <InputError :message="editForm.errors.end_time" />
-                        <label class="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
-                            <input
-                                v-model="editForm.track_weekly"
-                                type="checkbox"
-                                class="rounded border-slate-300 text-cyan-600 focus:ring-cyan-500 dark:border-slate-700"
-                            />
-                            Track as weekly goal
-                        </label>
+                        <InputError :message="editForm.errors.has_timer" />
+                        <div class="flex items-center gap-4">
+                            <label class="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
+                                <input
+                                    v-model="editForm.track_weekly"
+                                    type="checkbox"
+                                    class="rounded border-slate-300 text-cyan-600 focus:ring-cyan-500 dark:border-slate-700"
+                                />
+                                Track as weekly goal
+                            </label>
+                            <label
+                                v-if="editForm.track_weekly && editForm.end_time"
+                                class="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400"
+                            >
+                                <input
+                                    v-model="editForm.has_timer"
+                                    type="checkbox"
+                                    class="rounded border-slate-300 text-cyan-600 focus:ring-cyan-500 dark:border-slate-700"
+                                />
+                                Timer
+                            </label>
+                        </div>
                         <div class="flex justify-between gap-2">
                             <Button type="button" variant="ghost" size="sm" @click="deleteEditingRoutine">Delete</Button>
                             <Button type="submit" size="sm" :disabled="editForm.processing">Save</Button>

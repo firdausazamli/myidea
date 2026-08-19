@@ -26,6 +26,8 @@ class DashboardController extends Controller
             ->with(['completions' => fn ($query) => $query->whereDate('date', $today)])
             ->get();
 
+        $this->finishElapsedTimers($today);
+
         $weekStart = Carbon::now()->startOfWeek(Carbon::SATURDAY)->toDateString();
         $weekEnd = Carbon::now()->startOfWeek(Carbon::SATURDAY)->addDays(6)->toDateString();
 
@@ -68,5 +70,28 @@ class DashboardController extends Controller
                 'routinesTotal' => $todayRoutines->count(),
             ],
         ]);
+    }
+
+    /**
+     * Mark completion and clear the timer for any routine whose running timer has elapsed.
+     */
+    private function finishElapsedTimers(string $today): void
+    {
+        $now = Carbon::now();
+
+        Routine::query()
+            ->where('has_timer', true)
+            ->whereNotNull('timer_started_at')
+            ->get()
+            ->each(function (Routine $routine) use ($now, $today): void {
+                $endsAt = $routine->timerEndsAtToday();
+
+                if ($endsAt === null || $now->lessThan($endsAt)) {
+                    return;
+                }
+
+                $routine->completions()->firstOrCreate(['date' => $today]);
+                $routine->update(['timer_started_at' => null]);
+            });
     }
 }

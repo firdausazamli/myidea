@@ -31,7 +31,7 @@ test('dashboard shows due tasks, active milestones, recent ideas, routines, and 
 
     $completedRoutine = Routine::factory()->create(['title' => 'Morning run', 'track_weekly' => true]);
     $completedRoutine->completions()->create(['date' => Carbon::today()]);
-    Routine::factory()->create(['title' => 'Evening read']);
+    Routine::factory()->create(['title' => 'Evening read', 'track_weekly' => false]);
 
     $this->get('/')
         ->assertOk()
@@ -52,4 +52,46 @@ test('dashboard shows due tasks, active milestones, recent ideas, routines, and 
         );
 
     expect($idea)->not->toBeNull();
+});
+
+test('dashboard auto-completes and clears a routine timer once its end time has passed', function () {
+    Carbon::setTestNow('2026-08-18 07:30:00');
+
+    $routine = Routine::factory()->create([
+        'title' => 'Gym',
+        'time' => '06:00',
+        'end_time' => '07:00',
+        'track_weekly' => true,
+        'has_timer' => true,
+        'timer_started_at' => Carbon::now()->subHours(2),
+    ]);
+
+    $this->get('/')->assertOk();
+
+    expect($routine->fresh())
+        ->timer_started_at->toBeNull()
+        ->completions->toHaveCount(1);
+
+    Carbon::setTestNow();
+});
+
+test('dashboard leaves a still-running timer untouched before its end time', function () {
+    Carbon::setTestNow('2026-08-18 06:30:00');
+
+    $routine = Routine::factory()->create([
+        'title' => 'Gym',
+        'time' => '06:00',
+        'end_time' => '07:00',
+        'track_weekly' => true,
+        'has_timer' => true,
+        'timer_started_at' => Carbon::now(),
+    ]);
+
+    $this->get('/')->assertOk();
+
+    expect($routine->fresh())
+        ->timer_started_at->not->toBeNull()
+        ->completions->toHaveCount(0);
+
+    Carbon::setTestNow();
 });

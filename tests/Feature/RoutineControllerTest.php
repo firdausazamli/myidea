@@ -95,6 +95,34 @@ test('update can mark a routine for weekly tracking', function () {
     expect($routine->fresh()->track_weekly)->toBeTrue();
 });
 
+test('store allows enabling a timer when tracked weekly with an end time', function () {
+    $this->post('/routines', [
+        'title' => 'Gym',
+        'time' => '06:00',
+        'end_time' => '07:00',
+        'track_weekly' => true,
+        'has_timer' => true,
+    ])->assertRedirect();
+
+    $this->assertDatabaseHas('routines', ['title' => 'Gym', 'has_timer' => true]);
+});
+
+test('store rejects a timer without weekly tracking or an end time', function () {
+    $this->post('/routines', [
+        'title' => 'Gym',
+        'time' => '06:00',
+        'track_weekly' => false,
+        'has_timer' => true,
+    ])->assertSessionHasErrors('has_timer');
+
+    $this->post('/routines', [
+        'title' => 'Gym',
+        'time' => '06:00',
+        'track_weekly' => true,
+        'has_timer' => true,
+    ])->assertSessionHasErrors('has_timer');
+});
+
 test('destroy permanently removes a routine', function () {
     $routine = Routine::factory()->create();
 
