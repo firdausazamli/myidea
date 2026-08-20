@@ -22,6 +22,18 @@ test('index displays milestones with computed progress', function () {
         );
 });
 
+test('index exposes target_date without a timezone shift', function () {
+    $milestone = Milestone::factory()->create(['target_date' => '2026-08-20']);
+
+    $this->get('/milestones')
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Milestones/Index')
+            ->where('milestones.0.id', $milestone->id)
+            ->where('milestones.0.target_date', '2026-08-20')
+        );
+});
+
 test('store creates a milestone', function () {
     $this->post('/milestones', ['title' => 'Launch v1'])
         ->assertRedirect();

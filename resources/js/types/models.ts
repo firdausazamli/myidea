@@ -62,3 +62,13 @@ export interface Routine {
     created_at: string;
     updated_at: string;
 }
+
+export interface Learning {
+    id: number;
+    title: string;
+    note: string | null;
+    source: string | null;
+    learned_on: string | null;
+    created_at: string;
+    updated_at: string;
+}

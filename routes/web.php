@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\IdeaController;
+use App\Http\Controllers\LearningController;
 use App\Http\Controllers\MilestoneController;
 use App\Http\Controllers\RoutineCompletionController;
 use App\Http\Controllers\RoutineController;
@@ -14,6 +15,7 @@ Route::get('/', DashboardController::class)->name('home');
 Route::get('/schedule', ScheduleController::class)->name('schedule.index');
 
 Route::resource('ideas', IdeaController::class)->except(['create', 'edit']);
+Route::resource('learnings', LearningController::class)->only(['index', 'store', 'update', 'destroy']);
 Route::resource('tasks', TaskController::class)->except(['create', 'edit']);
 Route::resource('milestones', MilestoneController::class)->except(['create', 'edit']);
 Route::resource('routines', RoutineController::class)->only(['index', 'store', 'update', 'destroy']);

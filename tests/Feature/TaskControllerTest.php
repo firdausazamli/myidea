@@ -38,6 +38,18 @@ test('index displays tasks and can filter by status, priority, idea, and milesto
         );
 });
 
+test('index exposes due_date without a timezone shift', function () {
+    $task = Task::factory()->create(['due_date' => '2026-08-20']);
+
+    $this->get('/tasks')
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Tasks/Index')
+            ->where('tasks.0.id', $task->id)
+            ->where('tasks.0.due_date', '2026-08-20')
+        );
+});
+
 test('store creates a standalone task', function () {
     $this->post('/tasks', ['title' => 'Ship the feature'])
         ->assertRedirect();
