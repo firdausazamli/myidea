@@ -44,6 +44,8 @@ test('dashboard shows due tasks, active milestones, recent ideas, routines, and 
             ->has('recentIdeas')
             ->has('weeklyGoalRoutines', 1)
             ->where('weeklyGoalRoutines.0.id', $completedRoutine->id)
+            ->has('todayRoutines', 2)
+            ->has('weekDates', 7)
             ->where('stats.openTasks', 2)
             ->where('stats.completedThisWeek', 1)
             ->where('stats.activeMilestones', 1)
@@ -66,7 +68,12 @@ test('dashboard auto-completes and clears a routine timer once its end time has 
         'timer_started_at' => Carbon::now()->subHours(2),
     ]);
 
-    $this->get('/')->assertOk();
+    $this->get('/')
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('stats.routinesCompletedToday', 1)
+            ->where('todayRoutines.0.timer_started_at', null)
+        );
 
     expect($routine->fresh())
         ->timer_started_at->toBeNull()

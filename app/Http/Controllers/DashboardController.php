@@ -21,30 +21,34 @@ class DashboardController extends Controller
     {
         $today = Carbon::today()->toDateString();
 
+        $this->finishElapsedTimers($today);
+
         $todayRoutines = Routine::query()
             ->orderByRaw('time IS NULL, time asc')
             ->with(['completions' => fn ($query) => $query->whereDate('date', $today)])
             ->get();
 
-        $this->finishElapsedTimers($today);
-
-        $weekStart = Carbon::now()->startOfWeek(Carbon::SATURDAY)->toDateString();
-        $weekEnd = Carbon::now()->startOfWeek(Carbon::SATURDAY)->addDays(6)->toDateString();
+        $weekStart = Carbon::now()->startOfWeek(Carbon::SATURDAY);
+        $weekEnd = $weekStart->copy()->addDays(6);
 
         $weeklyGoalRoutines = Routine::query()
             ->where('track_weekly', true)
             ->orderByRaw('time IS NULL, time asc')
-            ->with(['completions' => fn ($query) => $query->whereBetween('date', [$weekStart, $weekEnd])])
+            ->with(['completions' => fn ($query) => $query->whereBetween('date', [$weekStart->toDateString(), $weekEnd->toDateString()])])
             ->get();
 
         return Inertia::render('Dashboard', [
+            'todayRoutines' => $todayRoutines,
             'weeklyGoalRoutines' => $weeklyGoalRoutines,
+            'weekDates' => collect(range(0, 6))
+                ->map(fn (int $offset) => $weekStart->copy()->addDays($offset)->toDateString())
+                ->all(),
             'dueTasks' => Task::query()
                 ->where('status', '!=', TaskStatus::Done)
                 ->whereNotNull('due_date')
                 ->where('due_date', '<=', Carbon::today()->endOfDay())
                 ->orderBy('due_date')
-                ->select('id', 'title', 'due_date', 'status', 'priority')
+                ->select('id', 'title', 'due_date', 'due_time', 'status', 'priority')
                 ->get(),
             'activeMilestones' => Milestone::query()
                 ->where('status', MilestoneStatus::Active)
