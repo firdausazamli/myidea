@@ -8,6 +8,7 @@ import {
     useTemplateRef,
     watch,
 } from 'vue';
+import type { ComponentPublicInstance } from 'vue';
 import { store as storeIdea } from '@/actions/App/Http/Controllers/IdeaController';
 import { toggle as toggleRoutineCompletion } from '@/actions/App/Http/Controllers/RoutineCompletionController';
 import {
@@ -99,9 +100,6 @@ function timeToday(time: string): Date {
 
 // --- the day rail ----------------------------------------------------
 
-const HOUR_HEIGHT = 40;
-const hours = Array.from({ length: 24 }, (_, hour) => hour);
-
 interface RailEntry {
     key: string;
     title: string;
@@ -164,51 +162,84 @@ const nowClock = computed(() =>
     }),
 );
 
-function offsetFor(minutes: number): string {
-    return `${(minutes / 60) * HOUR_HEIGHT}px`;
+type RailRow =
+    | { key: string; kind: 'entry'; entry: RailEntry }
+    | { key: string; kind: 'now' };
+
+interface RailBand {
+    hour: number;
+    isNow: boolean;
+    gapBefore: boolean;
+    rows: RailRow[];
 }
 
-const MIN_ENTRY_GAP = 16;
-
 /**
- * Entries in clock order, nudged down far enough to stay readable when several
- * land on the same slot. Order stays truthful even where the pixel does not.
+ * Only the hours holding something, plus the hour being lived in. Empty
+ * stretches collapse to a dashed break, so the shape of the day reads at a
+ * glance instead of scrolling past hours where nothing happens.
  */
-const railLayout = computed(() => {
-    let previousTop = -Infinity;
+const railBands = computed<RailBand[]>(() => {
+    const byHour = new Map<number, RailEntry[]>();
 
-    return [...railEntries.value]
-        .sort((a, b) => a.minutes - b.minutes)
-        .map((entry) => {
-            const top = Math.max(
-                (entry.minutes / 60) * HOUR_HEIGHT,
-                previousTop + MIN_ENTRY_GAP,
-            );
-            previousTop = top;
+    for (const entry of railEntries.value) {
+        const hour = Math.floor(entry.minutes / 60);
+        byHour.set(hour, [...(byHour.get(hour) ?? []), entry]);
+    }
 
-            return { ...entry, top };
-        });
-});
+    const currentHour = Math.floor(nowMinutes.value / 60);
 
-const railHeight = computed(() => {
-    const last = railLayout.value.at(-1);
+    if (!byHour.has(currentHour)) {
+        byHour.set(currentHour, []);
+    }
 
-    return Math.max(24 * HOUR_HEIGHT, last ? last.top + MIN_ENTRY_GAP : 0);
+    const shownHours = [...byHour.keys()].sort((a, b) => a - b);
+
+    return shownHours.map((hour, index) => {
+        const entries = (byHour.get(hour) as RailEntry[]).sort(
+            (a, b) => a.minutes - b.minutes,
+        );
+
+        const rows: RailRow[] = entries.map((entry) => ({
+            key: entry.key,
+            kind: 'entry' as const,
+            entry,
+        }));
+
+        if (hour === currentHour) {
+            const passed = entries.filter(
+                (entry) => entry.minutes <= nowMinutes.value,
+            ).length;
+
+            rows.splice(passed, 0, { key: 'now', kind: 'now' as const });
+        }
+
+        return {
+            hour,
+            isNow: hour === currentHour,
+            gapBefore: index > 0 && hour > shownHours[index - 1] + 1,
+            rows,
+        };
+    });
 });
 
 const rail = useTemplateRef<HTMLElement>('rail');
+const nowBand = ref<HTMLElement | null>(null);
+
+function bindNowBand(element: Element | ComponentPublicInstance | null): void {
+    nowBand.value = element as HTMLElement | null;
+}
 
 /**
- * Park the current hour a little above centre so the rest of the day stays in view.
+ * Centre the live hour, but only on days busy enough to overflow the rail.
  */
 function scrollRailToNow(): void {
-    if (!rail.value) {
+    if (!rail.value || !nowBand.value) {
         return;
     }
 
     rail.value.scrollTop = Math.max(
         0,
-        (nowMinutes.value / 60) * HOUR_HEIGHT - rail.value.clientHeight * 0.4,
+        nowBand.value.offsetTop - rail.value.clientHeight / 2,
     );
 }
 
@@ -458,7 +489,7 @@ function convertIdea(idea: Idea): void {
         >
             <!-- The day rail: today, hour by hour, anchored to the moment. -->
             <aside
-                class="flex flex-col rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900/60"
+                class="flex flex-col self-start rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900/60"
             >
                 <div
                     class="flex items-baseline justify-between border-b border-slate-200 px-4 py-3 dark:border-slate-800"
@@ -480,104 +511,154 @@ function convertIdea(idea: Idea): void {
 
                 <div
                     ref="rail"
-                    class="relative h-[480px] scrollbar-thin overflow-y-auto py-3"
+                    class="max-h-[520px] scrollbar-thin overflow-y-auto px-4 py-3"
                 >
-                    <div
-                        class="relative"
-                        :style="{ height: `${railHeight}px` }"
+                    <ol class="flex flex-col">
+                        <template v-for="band in railBands" :key="band.hour">
+                            <li
+                                v-if="band.gapBefore"
+                                aria-hidden="true"
+                                class="ml-6 h-3 border-l border-dashed border-slate-200 dark:border-slate-800"
+                            />
+
+                            <li
+                                :ref="band.isNow ? bindNowBand : undefined"
+                                class="flex items-start"
+                            >
+                                <span
+                                    :class="[
+                                        'flex h-5 w-6 shrink-0 items-center justify-end pr-2 font-mono text-[10px] tabular-nums',
+                                        band.isNow
+                                            ? 'text-cyan-500'
+                                            : 'text-slate-300 dark:text-slate-600',
+                                    ]"
+                                >
+                                    {{ band.hour }}
+                                </span>
+
+                                <div
+                                    :class="[
+                                        'min-w-0 flex-1 border-l pl-3',
+                                        band.isNow
+                                            ? 'border-cyan-500/40'
+                                            : 'border-slate-100 dark:border-slate-800',
+                                    ]"
+                                >
+                                    <template
+                                        v-for="row in band.rows"
+                                        :key="row.key"
+                                    >
+                                        <div
+                                            v-if="row.kind === 'now'"
+                                            class="pointer-events-none flex h-5 items-center gap-2"
+                                        >
+                                            <span
+                                                class="h-px flex-1 bg-cyan-500 shadow-[0_0_8px_rgba(34,211,238,0.8)]"
+                                            />
+                                            <span
+                                                class="shrink-0 font-mono text-[10px] text-cyan-500 tabular-nums"
+                                                >{{ nowClock }}</span
+                                            >
+                                        </div>
+
+                                        <component
+                                            :is="row.entry.href ? Link : 'div'"
+                                            v-else
+                                            :href="row.entry.href ?? undefined"
+                                            class="group flex h-5 items-center gap-2"
+                                        >
+                                            <span
+                                                class="h-3 w-[2px] shrink-0 rounded-full"
+                                                :class="
+                                                    entryToneClasses[
+                                                        row.entry.tone
+                                                    ]
+                                                "
+                                            />
+
+                                            <button
+                                                v-if="row.entry.routine"
+                                                type="button"
+                                                :class="[
+                                                    'min-w-0 flex-1 truncate text-left text-[11px] leading-none transition hover:text-cyan-500 focus-visible:ring-1 focus-visible:ring-cyan-500 focus-visible:outline-none',
+                                                    row.entry.done
+                                                        ? 'text-slate-400 line-through dark:text-slate-600'
+                                                        : 'text-slate-600 dark:text-slate-300',
+                                                ]"
+                                                @click="
+                                                    toggleRoutine(
+                                                        row.entry.routine,
+                                                    )
+                                                "
+                                            >
+                                                {{ row.entry.title }}
+                                            </button>
+                                            <span
+                                                v-else
+                                                class="min-w-0 flex-1 truncate text-[11px] leading-none text-slate-600 transition group-hover:text-cyan-500 dark:text-slate-300"
+                                            >
+                                                {{ row.entry.title }}
+                                            </span>
+
+                                            <template
+                                                v-if="
+                                                    row.entry.routine?.has_timer
+                                                "
+                                            >
+                                                <button
+                                                    v-if="
+                                                        row.entry.routine
+                                                            .timer_started_at
+                                                    "
+                                                    type="button"
+                                                    class="shrink-0 font-mono text-[10px] text-cyan-500 tabular-nums hover:text-cyan-400 focus-visible:ring-1 focus-visible:ring-cyan-500 focus-visible:outline-none"
+                                                    @click="
+                                                        stopTimer(
+                                                            row.entry.routine,
+                                                        )
+                                                    "
+                                                >
+                                                    {{
+                                                        formatCountdown(
+                                                            timerRemainingSeconds(
+                                                                row.entry
+                                                                    .routine,
+                                                            ),
+                                                        )
+                                                    }}
+                                                    stop
+                                                </button>
+                                                <button
+                                                    v-else-if="
+                                                        !row.entry.done &&
+                                                        canStartTimer(
+                                                            row.entry.routine,
+                                                        )
+                                                    "
+                                                    type="button"
+                                                    class="shrink-0 font-mono text-[10px] text-slate-400 hover:text-cyan-500 focus-visible:ring-1 focus-visible:ring-cyan-500 focus-visible:outline-none dark:text-slate-600"
+                                                    @click="
+                                                        startTimer(
+                                                            row.entry.routine,
+                                                        )
+                                                    "
+                                                >
+                                                    start
+                                                </button>
+                                            </template>
+                                        </component>
+                                    </template>
+                                </div>
+                            </li>
+                        </template>
+                    </ol>
+
+                    <p
+                        v-if="railEntries.length === 0"
+                        class="mt-1.5 pl-9 text-xs text-slate-400 dark:text-slate-600"
                     >
-                        <div
-                            v-for="hour in hours"
-                            :key="hour"
-                            class="absolute inset-x-0 flex -translate-y-1/2 items-center gap-2 px-4"
-                            :style="{ top: offsetFor(hour * 60) }"
-                        >
-                            <span
-                                class="w-5 shrink-0 text-right font-mono text-[10px] text-slate-300 tabular-nums dark:text-slate-600"
-                            >
-                                {{ hour }}
-                            </span>
-                            <span
-                                class="h-px flex-1 bg-slate-100 dark:bg-slate-800/70"
-                            />
-                        </div>
-
-                        <component
-                            :is="entry.href ? Link : 'div'"
-                            v-for="entry in railLayout"
-                            :key="entry.key"
-                            :href="entry.href ?? undefined"
-                            class="group absolute inset-x-0 flex -translate-y-1/2 items-center gap-2 pr-4 pl-11"
-                            :style="{ top: `${entry.top}px` }"
-                        >
-                            <span
-                                class="h-3.5 w-[2px] shrink-0 rounded-full"
-                                :class="entryToneClasses[entry.tone]"
-                            />
-
-                            <button
-                                v-if="entry.routine"
-                                type="button"
-                                :class="[
-                                    'min-w-0 flex-1 truncate text-left text-[11px] leading-none transition hover:text-cyan-500 focus-visible:ring-1 focus-visible:ring-cyan-500 focus-visible:outline-none',
-                                    entry.done
-                                        ? 'text-slate-400 line-through dark:text-slate-600'
-                                        : 'text-slate-600 dark:text-slate-300',
-                                ]"
-                                @click="toggleRoutine(entry.routine)"
-                            >
-                                {{ entry.title }}
-                            </button>
-                            <span
-                                v-else
-                                class="min-w-0 flex-1 truncate text-[11px] leading-none text-slate-600 transition group-hover:text-cyan-500 dark:text-slate-300"
-                            >
-                                {{ entry.title }}
-                            </span>
-
-                            <template v-if="entry.routine?.has_timer">
-                                <button
-                                    v-if="entry.routine.timer_started_at"
-                                    type="button"
-                                    class="shrink-0 font-mono text-[10px] text-cyan-500 tabular-nums hover:text-cyan-400 focus-visible:ring-1 focus-visible:ring-cyan-500 focus-visible:outline-none"
-                                    @click="stopTimer(entry.routine)"
-                                >
-                                    {{
-                                        formatCountdown(
-                                            timerRemainingSeconds(
-                                                entry.routine,
-                                            ),
-                                        )
-                                    }}
-                                    stop
-                                </button>
-                                <button
-                                    v-else-if="
-                                        !entry.done &&
-                                        canStartTimer(entry.routine)
-                                    "
-                                    type="button"
-                                    class="shrink-0 font-mono text-[10px] text-slate-400 hover:text-cyan-500 focus-visible:ring-1 focus-visible:ring-cyan-500 focus-visible:outline-none dark:text-slate-600"
-                                    @click="startTimer(entry.routine)"
-                                >
-                                    start
-                                </button>
-                            </template>
-                        </component>
-
-                        <div
-                            class="pointer-events-none absolute inset-x-0 flex -translate-y-1/2 items-center gap-2 pr-4 pl-11"
-                            :style="{ top: offsetFor(nowMinutes) }"
-                        >
-                            <span
-                                class="h-px flex-1 bg-cyan-500 shadow-[0_0_8px_rgba(34,211,238,0.8)]"
-                            />
-                            <span
-                                class="shrink-0 font-mono text-[10px] text-cyan-500 tabular-nums"
-                                >{{ nowClock }}</span
-                            >
-                        </div>
-                    </div>
+                        Nothing on the clock today.
+                    </p>
                 </div>
 
                 <div
