@@ -5,6 +5,7 @@ use App\Enums\TaskStatus;
 use App\Models\Idea;
 use App\Models\Milestone;
 use App\Models\Routine;
+use App\Models\Rule;
 use App\Models\Task;
 use Illuminate\Support\Carbon;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -29,6 +30,8 @@ test('dashboard shows due tasks, active milestones, recent ideas, routines, and 
 
     $idea = Idea::factory()->create();
 
+    Rule::factory()->never()->create(['title' => 'Ship on a Friday']);
+
     $completedRoutine = Routine::factory()->create(['title' => 'Morning run', 'track_weekly' => true]);
     $completedRoutine->completions()->create(['date' => Carbon::today()]);
     Routine::factory()->create(['title' => 'Evening read', 'track_weekly' => false]);
@@ -45,6 +48,8 @@ test('dashboard shows due tasks, active milestones, recent ideas, routines, and 
             ->has('weeklyGoalRoutines', 1)
             ->where('weeklyGoalRoutines.0.id', $completedRoutine->id)
             ->has('todayRoutines', 2)
+            ->has('rules', 1)
+            ->where('rules.0.kind', 'never')
             ->has('weekDates', 7)
             ->where('stats.openTasks', 2)
             ->where('stats.completedThisWeek', 1)

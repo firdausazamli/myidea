@@ -1,4 +1,10 @@
-import type { IdeaStatus, MilestoneStatus, TaskPriority, TaskStatus } from '@/types';
+import type {
+    IdeaStatus,
+    MilestoneStatus,
+    RuleKind,
+    TaskPriority,
+    TaskStatus,
+} from '@/types';
 
 type BadgeColor = 'slate' | 'cyan' | 'emerald' | 'amber' | 'rose' | 'violet';
 
@@ -25,6 +31,32 @@ export const milestoneStatusMeta: Record<MilestoneStatus, { label: string; color
     planned: { label: 'Planned', color: 'slate' },
     active: { label: 'Active', color: 'cyan' },
     completed: { label: 'Completed', color: 'emerald' },
+};
+
+/**
+ * The two rule blocks. The keyword itself is the enum value, so only the
+ * treatment lives here: `text` colours the keyword, `guide` draws the indent
+ * line down the block's scope, `tint` lifts a row on hover, and `example`
+ * finishes the sentence the keyword starts.
+ */
+export const ruleKindMeta: Record<
+    RuleKind,
+    { label: string; text: string; guide: string; tint: string; example: string }
+> = {
+    always: {
+        label: 'Always',
+        text: 'text-emerald-600 dark:text-emerald-400',
+        guide: 'border-emerald-500/25',
+        tint: 'hover:bg-emerald-500/5',
+        example: 'read the diff before merging',
+    },
+    never: {
+        label: 'Never',
+        text: 'text-rose-500 dark:text-rose-400',
+        guide: 'border-rose-500/25',
+        tint: 'hover:bg-rose-500/5',
+        example: 'ship on a Friday',
+    },
 };
 
 /**

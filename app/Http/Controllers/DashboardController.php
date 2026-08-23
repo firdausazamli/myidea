@@ -7,6 +7,7 @@ use App\Enums\TaskStatus;
 use App\Models\Idea;
 use App\Models\Milestone;
 use App\Models\Routine;
+use App\Models\Rule;
 use App\Models\Task;
 use Illuminate\Support\Carbon;
 use Inertia\Inertia;
@@ -59,6 +60,7 @@ class DashboardController extends Controller
                 ->orderByRaw('target_date IS NULL, target_date asc')
                 ->limit(5)
                 ->get(),
+            'rules' => Rule::query()->oldest('id')->get(),
             'recentIdeas' => Idea::query()
                 ->latest()
                 ->limit(5)

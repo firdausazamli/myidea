@@ -26,9 +26,10 @@ import {
     formatDate,
     ideaStatusMeta,
     milestoneStatusMeta,
+    ruleKindMeta,
     taskPriorityMeta,
 } from '@/lib/status';
-import type { Idea, Milestone, Routine, Task } from '@/types';
+import type { Idea, Milestone, Routine, Rule, RuleKind, Task } from '@/types';
 
 type Tone = 'slate' | 'cyan' | 'emerald' | 'amber' | 'rose';
 
@@ -36,6 +37,7 @@ const props = defineProps<{
     dueTasks: Task[];
     activeMilestones: Milestone[];
     recentIdeas: Idea[];
+    rules: Rule[];
     todayRoutines: Routine[];
     weeklyGoalRoutines: Routine[];
     weekDates: string[];
@@ -369,6 +371,22 @@ function isOverdue(dueDate: string | null): boolean {
     return dateKey(dueDate) < todayDateKey;
 }
 
+/**
+ * The strip echoes the blocks: the keyword names each side once, then its rules
+ * run on one line instead of repeating the keyword per rule.
+ */
+const ruleSides = computed(() =>
+    (['never', 'always'] as RuleKind[])
+        .map((kind) => ({
+            kind,
+            titles: props.rules
+                .filter((rule) => rule.kind === kind)
+                .map((rule) => rule.title)
+                .join(' \u00b7 '),
+        }))
+        .filter((side) => side.titles !== ''),
+);
+
 const overdueCount = computed(
     () => props.dueTasks.filter((task) => isOverdue(task.due_date)).length,
 );
@@ -419,7 +437,7 @@ function convertIdea(idea: Idea): void {
 <template>
     <AppLayout>
         <header
-            class="mb-8 flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between"
+            class="mb-6 flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between"
         >
             <div>
                 <h1
@@ -483,6 +501,37 @@ function convertIdea(idea: Idea): void {
                 </button>
             </form>
         </header>
+
+        <!-- The standing rules, kept in sight before the day's work. -->
+        <section
+            v-if="props.rules.length > 0"
+            class="mb-8 flex flex-wrap items-baseline gap-x-8 gap-y-2 border-y border-slate-200 py-3 dark:border-slate-800"
+        >
+            <p
+                v-for="side in ruleSides"
+                :key="side.kind"
+                class="flex min-w-0 items-baseline gap-2"
+            >
+                <span
+                    :class="[
+                        'shrink-0 font-mono text-[11px]',
+                        ruleKindMeta[side.kind].text,
+                    ]"
+                >
+                    {{ side.kind }}
+                </span>
+                <span class="text-xs text-slate-600 dark:text-slate-300">
+                    {{ side.titles }}
+                </span>
+            </p>
+
+            <Link
+                href="/rules"
+                class="ml-auto shrink-0 font-mono text-xs text-slate-400 transition hover:text-cyan-500 dark:text-slate-500"
+            >
+                All rules
+            </Link>
+        </section>
 
         <div
             class="grid grid-cols-1 gap-x-8 gap-y-10 lg:grid-cols-2 xl:grid-cols-[272px_minmax(0,1fr)_400px]"

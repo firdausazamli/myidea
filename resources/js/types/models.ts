@@ -2,6 +2,7 @@ export type IdeaStatus = 'raw' | 'considering' | 'approved' | 'archived';
 export type TaskStatus = 'todo' | 'in_progress' | 'done';
 export type TaskPriority = 'low' | 'med' | 'high';
 export type MilestoneStatus = 'planned' | 'active' | 'completed';
+export type RuleKind = 'always' | 'never';
 
 export interface Idea {
     id: number;
@@ -59,6 +60,14 @@ export interface Routine {
     has_timer: boolean;
     timer_started_at: string | null;
     completions?: RoutineCompletion[];
+    created_at: string;
+    updated_at: string;
+}
+
+export interface Rule {
+    id: number;
+    title: string;
+    kind: RuleKind;
     created_at: string;
     updated_at: string;
 }

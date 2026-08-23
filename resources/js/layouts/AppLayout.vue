@@ -17,6 +17,7 @@ const navItems = [
     { label: 'Schedule', href: '/schedule' },
     { label: 'Routine', href: '/routines' },
     { label: 'Learnings', href: '/learnings' },
+    { label: 'Rules', href: '/rules' },
 ];
 
 const mobileMenuOpen = ref(false);
@@ -37,7 +38,7 @@ const mobileMenuOpen = ref(false);
                         <span class="text-slate-900 dark:text-slate-100">my<span class="text-cyan-500 dark:text-cyan-400">::</span>idea</span>
                     </Link>
 
-                    <nav class="hidden items-center gap-1 md:flex">
+                    <nav class="hidden items-center gap-1 lg:flex">
                         <Link
                             v-for="item in navItems"
                             :key="item.href"
@@ -53,7 +54,7 @@ const mobileMenuOpen = ref(false);
                     <AppearanceToggle />
                     <button
                         type="button"
-                        class="flex h-9 w-9 items-center justify-center rounded-md border border-slate-200 text-slate-500 md:hidden dark:border-slate-700 dark:text-slate-400"
+                        class="flex h-9 w-9 items-center justify-center rounded-md border border-slate-200 text-slate-500 lg:hidden dark:border-slate-700 dark:text-slate-400"
                         aria-label="Toggle menu"
                         @click="mobileMenuOpen = !mobileMenuOpen"
                     >
@@ -75,7 +76,7 @@ const mobileMenuOpen = ref(false);
             >
                 <nav
                     v-if="mobileMenuOpen"
-                    class="flex flex-col gap-1 border-t border-slate-200 px-4 py-3 md:hidden dark:border-slate-800"
+                    class="flex flex-col gap-1 border-t border-slate-200 px-4 py-3 lg:hidden dark:border-slate-800"
                 >
                     <Link
                         v-for="item in navItems"
